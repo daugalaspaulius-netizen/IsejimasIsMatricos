@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
 import { 
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
-  subscriptions, auditLogs, moderationReports,
+  subscriptions, auditLogs, moderationReports, referrals,
   type User, type Profile, type InsertUser, type InsertProfile, 
   type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
   type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
@@ -110,12 +110,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateStripeCustomerId(userId: string, customerId: string): Promise<User> {
-    const result = await db
-      .update(users)
-      .set({ stripeCustomerId: customerId })
-      .where(eq(users.id, userId))
-      .returning();
-    return result[0];
+    // Stripe customer ID not stored in users table for this Supabase setup
+    // Just return the user as-is
+    const user = await this.getUser(userId);
+    return user!;
   }
 
   async getProfile(userId: string): Promise<Profile | undefined> {
@@ -124,7 +122,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createProfile(profile: InsertProfile): Promise<Profile> {
-    const result = await db.insert(profiles).values(profile).returning();
+    const profileData = {
+      id: sql`gen_random_uuid()`,
+      ...profile,
+      points: profile.points ?? 0,
+      level: profile.level ?? 1,
+      role: profile.role ?? 'user',
+    };
+    const result = await db.insert(profiles).values(profileData).returning();
     return result[0];
   }
 
@@ -142,18 +147,17 @@ export class DatabaseStorage implements IStorage {
       // Add points to ledger
       await tx.insert(pointsLedger).values({
         userId,
-        action,
-        points,
-        description,
+        delta: points,
+        reasonCode: action,
+        meta: description ? { description } : null,
       });
 
       // Update profile total points
       await tx
         .update(profiles)
         .set({
-          totalPoints: sql`${profiles.totalPoints} + ${points}`,
-          currentLevel: sql`GREATEST(1, FLOOR((${profiles.totalPoints} + ${points}) / 100) + 1)`,
-          updatedAt: new Date(),
+          points: sql`COALESCE(${profiles.points}, 0) + ${points}`,
+          level: sql`GREATEST(1, FLOOR((COALESCE(${profiles.points}, 0) + ${points}) / 100) + 1)`,
         })
         .where(eq(profiles.userId, userId));
     });
@@ -318,17 +322,53 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(profiles)
       .innerJoin(users, eq(profiles.userId, users.id))
-      .orderBy(desc(profiles.totalPoints))
+      .orderBy(desc(profiles.points))
       .limit(limit);
 
     return result.map(row => ({ ...row.profiles, user: row.users }));
   }
 
   async processReferral(referralCode: string, referredUserId: string): Promise<void> {
-    await pool.query(
-      'SELECT public.create_referral_by_code($1::text, $2::uuid)',
-      [referralCode, referredUserId]
-    );
+    await db.transaction(async (tx) => {
+      // Find the referrer by referral code (using first 8 chars of their user_id)
+      const referrer = await tx
+        .select()
+        .from(profiles)
+        .where(eq(sql`SUBSTRING(${profiles.userId}::text, 1, 8)`, referralCode))
+        .limit(1);
+
+      if (!referrer || referrer.length === 0) {
+        throw new Error('Invalid referral code');
+      }
+
+      const referrerId = referrer[0].userId;
+
+      // Create referral record using only non-generated columns
+      await tx.insert(referrals).values({
+        inviterId: referrerId,
+        newUserId: referredUserId,
+        referralCode,
+        pointsAwarded: 100,
+        status: 'credited'
+      });
+
+      // Award points to referrer
+      await tx.insert(pointsLedger).values({
+        userId: referrerId,
+        delta: 100,
+        reasonCode: 'referral',
+        meta: { referredUserId }
+      });
+
+      // Update referrer's points
+      await tx
+        .update(profiles)
+        .set({
+          points: sql`COALESCE(${profiles.points}, 0) + 100`,
+          level: sql`GREATEST(1, FLOOR((COALESCE(${profiles.points}, 0) + 100) / 100) + 1)`,
+        })
+        .where(eq(profiles.userId, referrerId));
+    });
   }
 
   async getReferrals(limit = 50): Promise<any[]> {

@@ -9,7 +9,6 @@ export interface AuthRequest extends Request {
   user?: {
     id: string;
     email: string;
-    username: string;
   };
 }
 
@@ -21,21 +20,20 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
-export function generateToken(userId: string, email: string, username: string): string {
+export function generateToken(userId: string, email: string): string {
   return jwt.sign(
-    { userId, email, username },
+    { userId, email },
     JWT_SECRET,
     { expiresIn: "7d" }
   );
 }
 
-export function verifyToken(token: string): { userId: string; email: string; username: string } | null {
+export function verifyToken(token: string): { userId: string; email: string } | null {
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as any;
     return {
       userId: decoded.userId,
-      email: decoded.email,
-      username: decoded.username
+      email: decoded.email
     };
   } catch (error) {
     return null;
@@ -58,8 +56,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
   
   req.user = {
     id: decoded.userId,
-    email: decoded.email,
-    username: decoded.username
+    email: decoded.email
   };
   
   next();

@@ -34,21 +34,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/signup", async (req, res) => {
     try {
-      const { email, username, password, referralCode } = req.body;
+      const { email, referralCode, displayName } = req.body;
       
-      if (!password || password.length < 6) {
-        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
       }
       
-      const passwordHash = await hashPassword(password);
-      const user = await storage.createUser({ email, username, passwordHash });
+      const user = await storage.createUser({ email });
       
-      // Create profile
+      // Create profile with displayName or derive from email
+      const profileDisplayName = displayName || email.split('@')[0];
       await storage.createProfile({ 
         userId: user.id,
-        displayName: username,
-        totalPoints: 0,
-        currentLevel: 1
+        displayName: profileDisplayName,
+        points: 0,
+        level: 1,
+        role: 'user'
       });
       
       // Award onboarding points (creates points_ledger entry)
@@ -63,10 +64,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      const token = generateToken(user.id, user.email, user.username);
+      const token = generateToken(user.id, user.email);
       
       res.json({ 
-        user: { id: user.id, email: user.email, username: user.username },
+        user: { id: user.id, email: user.email },
         token 
       });
     } catch (error: any) {
@@ -77,22 +78,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/login", async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
       
       const user = await storage.getUserByEmail(email);
       if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        return res.status(401).json({ error: "User not found" });
       }
       
-      const isValid = await verifyPassword(password, user.passwordHash);
-      if (!isValid) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-      
-      const token = generateToken(user.id, user.email, user.username);
+      const token = generateToken(user.id, user.email);
       
       res.json({ 
-        user: { id: user.id, email: user.email, username: user.username },
+        user: { id: user.id, email: user.email },
         token 
       });
     } catch (error: any) {
@@ -117,7 +117,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const referralCode = (profile as any).userId?.substring(0, 8) || profile.id.substring(0, 8);
       
       // Add role field based on is_employee flag (since role column doesn't exist)
-      const role = profile.isEmployee ? 'admin' : 'user';
+      const role = profile.role || 'user';
       
       res.json({ ...profile, referralCode, role });
     } catch (error: any) {
@@ -168,7 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Check if user has required level (level 6+ can propose)
       const profile = await storage.getProfile(req.user!.id);
-      if (!profile || profile.currentLevel < 6) {
+      if (!profile || (profile.level ?? 0) < 6) {
         return res.status(403).json({ error: "Level 6 required to create proposals" });
       }
       
@@ -254,7 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Check if user has active subscription
       const profile = await storage.getProfile(req.user!.id);
-      if (!profile || profile.subscriptionStatus !== "active") {
+      if (!profile || !profile.subscriptionActive) {
         return res.status(403).json({ error: "Active subscription required to vote" });
       }
       
@@ -413,36 +413,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "User not found" });
       }
 
-      // Check if user already has subscription
-      if (user.stripeSubscriptionId) {
-        const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
-        const invoice = typeof subscription.latest_invoice === 'string' 
-          ? await stripe.invoices.retrieve(subscription.latest_invoice)
-          : subscription.latest_invoice;
-        
-        const paymentIntent = (invoice as any)?.payment_intent;
-        const clientSecret = typeof paymentIntent === 'string'
-          ? (await stripe.paymentIntents.retrieve(paymentIntent)).client_secret
-          : paymentIntent?.client_secret;
-        
-        return res.json({
-          subscriptionId: subscription.id,
-          clientSecret,
-        });
-      }
-
-      // Create Stripe customer if needed
-      if (!user.stripeCustomerId) {
-        const customer = await stripe.customers.create({
-          email: user.email,
-          name: user.username,
-        });
-        user = await storage.updateStripeCustomerId(user.id, customer.id);
-      }
+      // Create Stripe customer
+      const customer = await stripe.customers.create({
+        email: user.email,
+      });
 
       // Create subscription
       const subscription = await stripe.subscriptions.create({
-        customer: user.stripeCustomerId!,
+        customer: customer.id,
         items: [{
           price: process.env.STRIPE_PRICE_ID || "price_test", // User needs to set this
         }],
@@ -452,8 +430,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Update user with subscription ID
       await storage.updateProfile(user.id, {
-        subscriptionStatus: "active",
-        subscriptionAmount: "5.00" // Default amount
+        subscriptionActive: true,
+        subscriptionPlan: 1 // Default plan
       });
 
       const invoice = typeof subscription.latest_invoice === 'string'
@@ -628,6 +606,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         success: true, 
         tables: tablesResult.rows
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message, stack: error.stack });
+    }
+  });
+
+  // Debug endpoint to get users table schema
+  app.get("/api/_debug/users-schema", async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT column_name, data_type, is_nullable
+        FROM information_schema.columns
+        WHERE table_name = 'users'
+        AND table_schema = 'public'
+        ORDER BY ordinal_position
+      `);
+      
+      res.json({ 
+        success: true, 
+        columns: result.rows
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message, stack: error.stack });
+    }
+  });
+
+  // Debug endpoint to get profiles table schema
+  app.get("/api/_debug/profiles-schema", async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT column_name, data_type, is_nullable
+        FROM information_schema.columns
+        WHERE table_name = 'profiles'
+        AND table_schema = 'public'
+        ORDER BY ordinal_position
+      `);
+      
+      res.json({ 
+        success: true, 
+        columns: result.rows
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message, stack: error.stack });

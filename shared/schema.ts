@@ -6,36 +6,28 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
-  username: text("username").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  stripeCustomerId: text("stripe_customer_id"),
-  stripeSubscriptionId: text("stripe_subscription_id"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const profiles = pgTable("profiles", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: uuid("id").primaryKey(),
   userId: uuid("user_id").references(() => users.id).notNull(),
   displayName: text("display_name"),
-  avatarUrl: text("avatar_url"),
-  totalPoints: integer("total_points").default(0).notNull(),
-  currentLevel: integer("current_level").default(1).notNull(),
-  isEmployee: boolean("is_employee").default(false).notNull(),
-  // referralCode: text("referral_code").unique(), // Column doesn't exist in DB - will generate on-the-fly
-  subscriptionStatus: text("subscription_status").default("inactive"),
-  subscriptionAmount: decimal("subscription_amount", { precision: 10, scale: 2 }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  points: integer("points"),
+  level: integer("level"),
+  subscriptionActive: boolean("subscription_active"),
+  subscriptionPlan: integer("subscription_plan"),
+  referralCode: text("referral_code"),
+  role: text("role"),
 });
 
 export const pointsLedger = pgTable("points_ledger", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid("user_id").references(() => users.id).notNull(),
-  action: text("action").notNull(), // 'video_watch', 'test_complete', 'invite_user', 'discussion_participate'
-  points: integer("points").notNull(),
-  description: text("description"),
-  metadata: jsonb("metadata"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  id: integer("id").primaryKey(),
+  userId: uuid("user_id").references(() => users.id),
+  delta: integer("delta").notNull(),
+  reasonCode: text("reason_code").notNull(),
+  meta: jsonb("meta"),
+  createdAt: timestamp("created_at"),
 });
 
 export const ballots = pgTable("ballots", {
@@ -96,39 +88,47 @@ export const auditLogs = pgTable("audit_logs", {
 });
 
 export const referrals = pgTable("referrals", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  referrerId: uuid("referrer_id").references(() => users.id).notNull(),
-  referredId: uuid("referred_id").references(() => users.id).notNull(),
-  referralCode: text("referral_code").notNull(),
-  pointsAwarded: integer("points_awarded").default(0).notNull(),
-  status: text("status").default("pending").notNull(), // 'pending', 'completed', 'invalid'
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  inviterId: uuid("inviter_id").notNull(),
+  newUserId: uuid("new_user_id").notNull(),
+  milestoneReached: boolean("milestone_reached"),
+  createdAt: timestamp("created_at"),
+  referrerUserId: uuid("referrer_user_id"),
+  referredUserId: uuid("referred_user_id"),
+  status: text("status"),
+  referrerId: uuid("referrer_id"),
+  referredId: uuid("referred_id"),
+  referralCode: text("referral_code"),
+  pointsAwarded: integer("points_awarded").notNull(),
 });
 
 export const moderationReports = pgTable("moderation_reports", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  reporterId: uuid("reporter_id").references(() => users.id).notNull(),
-  contentType: text("content_type").notNull(), // 'ballot', 'comment', 'user'
-  contentId: text("content_id").notNull(),
-  reason: text("reason").notNull(), // 'spam', 'hate', 'off-topic', 'other'
-  description: text("description"),
-  status: text("status").default("pending").notNull(), // 'pending', 'reviewed', 'dismissed'
-  reviewedBy: uuid("reviewed_by").references(() => users.id),
-  reviewedAt: timestamp("reviewed_at"),
+  id: uuid("id").primaryKey(),
+  reporterId: uuid("reporter_id").references(() => users.id),
+  target: jsonb("target"),
+  reason: text("reason"),
+  status: text("status"),
+  createdAt: timestamp("created_at"),
+  targetType: text("target_type"),
+  targetId: uuid("target_id"),
+  details: text("details"),
+  createdBy: uuid("created_by"),
+  resolvedBy: uuid("resolved_by"),
+  resolvedAt: timestamp("resolved_at"),
+  contentType: text("content_type"),
+  contentId: text("content_id"),
   contentHidden: boolean("content_hidden").default(false).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
-export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
 export const insertPointsLedgerSchema = createInsertSchema(pointsLedger).omit({ id: true, createdAt: true });
 export const insertBallotSchema = createInsertSchema(ballots).omit({ id: true, createdAt: true });
 export const insertBallotVoteSchema = createInsertSchema(ballotVotes).omit({ id: true, createdAt: true });
 export const insertTreasuryTransactionSchema = createInsertSchema(treasuryTransactions).omit({ id: true, createdAt: true });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
-export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ id: true, createdAt: true, reviewedAt: true });
+export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ id: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
