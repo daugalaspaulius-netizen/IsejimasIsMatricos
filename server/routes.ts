@@ -552,6 +552,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to list database functions
+  app.get("/api/_debug/functions", async (req, res) => {
+    try {
+      const functionsResult = await pool.query(`
+        SELECT 
+          n.nspname as schema,
+          p.proname as function_name,
+          pg_get_function_identity_arguments(p.oid) as arguments,
+          pg_get_function_result(p.oid) as return_type
+        FROM pg_proc p
+        LEFT JOIN pg_namespace n ON p.pronamespace = n.oid
+        WHERE n.nspname IN ('public')
+        AND p.proname LIKE '%referral%' OR p.proname LIKE '%hide%' OR p.proname LIKE '%unhide%'
+        ORDER BY schema, function_name
+      `);
+      
+      res.json({ 
+        success: true, 
+        functions: functionsResult.rows
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message, stack: error.stack });
+    }
+  });
+
   // Moderation routes
   app.post("/api/moderation/report", requireAuth, async (req: AuthRequest, res) => {
     try {
