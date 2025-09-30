@@ -109,8 +109,8 @@ export default function Vote() {
     );
   }
 
-  const activeBallots = ballots?.filter((b: Ballot) => b.status === "active") || [];
-  const completedBallots = ballots?.filter((b: Ballot) => b.status === "completed") || [];
+  const activeBallots = (ballots as Ballot[])?.filter((b: Ballot) => b.status === "active") || [];
+  const completedBallots = (ballots as Ballot[])?.filter((b: Ballot) => b.status === "completed") || [];
 
   const canVote = profile.subscriptionStatus === "active";
   const canPropose = profile.currentLevel >= 6;

@@ -106,7 +106,7 @@ export default function Home() {
     );
   }
 
-  const activeBallots = ballots?.filter(b => b.status === "active")?.slice(0, 2) || [];
+  const activeBallots = (ballots as any[])?.filter((b: any) => b.status === "active")?.slice(0, 2) || [];
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -178,7 +178,7 @@ export default function Home() {
                   <div>
                     <p className="text-sm text-muted-foreground">Treasury</p>
                     <p className="text-3xl font-bold text-primary" data-testid="text-treasury-balance">
-                      €{stats?.balance ? Number(stats.balance).toLocaleString() : "12.5K"}
+                      €{(stats as any)?.balance ? Number((stats as any).balance).toLocaleString() : "12.5K"}
                     </p>
                     <p className="text-xs text-muted-foreground">Available funds</p>
                   </div>

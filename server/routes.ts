@@ -10,7 +10,7 @@ if (!process.env.STRIPE_SECRET_KEY) {
 }
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2023-10-16",
+  apiVersion: "2025-08-27.basil",
 });
 
 // Mock authentication middleware for development
@@ -245,9 +245,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if user already has subscription
       if (user.stripeSubscriptionId) {
         const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+        const invoice = typeof subscription.latest_invoice === 'string' 
+          ? await stripe.invoices.retrieve(subscription.latest_invoice)
+          : subscription.latest_invoice;
+        
+        const paymentIntent = invoice?.payment_intent;
+        const clientSecret = typeof paymentIntent === 'string'
+          ? (await stripe.paymentIntents.retrieve(paymentIntent)).client_secret
+          : (paymentIntent as any)?.client_secret;
+        
         return res.json({
           subscriptionId: subscription.id,
-          clientSecret: subscription.latest_invoice?.payment_intent?.client_secret,
+          clientSecret,
         });
       }
 
@@ -262,7 +271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create subscription
       const subscription = await stripe.subscriptions.create({
-        customer: user.stripeCustomerId,
+        customer: user.stripeCustomerId!,
         items: [{
           price: process.env.STRIPE_PRICE_ID || "price_test", // User needs to set this
         }],
@@ -276,9 +285,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         subscriptionAmount: "5.00" // Default amount
       });
 
+      const invoice = typeof subscription.latest_invoice === 'string'
+        ? await stripe.invoices.retrieve(subscription.latest_invoice)
+        : subscription.latest_invoice;
+
+      const paymentIntent = invoice?.payment_intent;
+      const clientSecret = typeof paymentIntent === 'string'
+        ? (await stripe.paymentIntents.retrieve(paymentIntent)).client_secret
+        : (paymentIntent as any)?.client_secret;
+
       res.json({
         subscriptionId: subscription.id,
-        clientSecret: subscription.latest_invoice?.payment_intent?.client_secret,
+        clientSecret,
       });
     } catch (error: any) {
       res.status(400).json({ error: error.message });

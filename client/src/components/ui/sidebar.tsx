@@ -47,7 +47,7 @@ export function Sidebar() {
               <div className="flex items-center space-x-1">
                 <p className="text-sm text-muted-foreground">Matrix Escapee</p>
                 {profile.isEmployee && (
-                  <Shield className="h-3 w-3 text-accent" title="Employee" />
+                  <Shield className="h-3 w-3 text-accent" />
                 )}
               </div>
             </div>
