@@ -128,16 +128,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/ballots", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const ballotData = insertBallotSchema.parse({
-        ...req.body,
-        proposedBy: req.user!.id
-      });
-      
       // Check if user has required level (level 6+ can propose)
       const profile = await storage.getProfile(req.user!.id);
       if (!profile || profile.currentLevel < 6) {
         return res.status(403).json({ error: "Level 6 required to create proposals" });
       }
+      
+      // Always set status to "pending" - ignore client input
+      const ballotData = insertBallotSchema.parse({
+        ...req.body,
+        proposedBy: req.user!.id,
+        status: "pending"
+      });
       
       const ballot = await storage.createBallot(ballotData);
       
@@ -150,6 +152,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       res.json(ballot);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/ballots/:id/approve", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const profile = await storage.getProfile(req.user!.id);
+      
+      // Check if user is admin (using isEmployee)
+      if (!profile?.isEmployee) {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      await storage.updateBallot(id, { status: "active" });
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "ballot_approved",
+        resource: "ballot",
+        resourceId: id,
+        details: {}
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/ballots/:id/reject", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const profile = await storage.getProfile(req.user!.id);
+      
+      // Check if user is admin (using isEmployee)
+      if (!profile?.isEmployee) {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      await storage.updateBallot(id, { status: "cancelled" });
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "ballot_rejected",
+        resource: "ballot",
+        resourceId: id,
+        details: {}
+      });
+      
+      res.json({ success: true });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
     }

@@ -9,6 +9,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Sidebar } from "@/components/ui/sidebar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -20,7 +23,8 @@ import {
   Eye, 
   EyeOff,
   AlertTriangle,
-  Plus
+  Plus,
+  X
 } from "lucide-react";
 
 interface Ballot {
@@ -47,6 +51,11 @@ export default function Vote() {
   const [selectedOption, setSelectedOption] = useState<string>("");
   const [isSecretVote, setIsSecretVote] = useState(false);
   const [votingBallotId, setVotingBallotId] = useState<string | null>(null);
+  const [isProposalDialogOpen, setIsProposalDialogOpen] = useState(false);
+  const [proposalTitle, setProposalTitle] = useState("");
+  const [proposalDescription, setProposalDescription] = useState("");
+  const [proposalOptions, setProposalOptions] = useState<string[]>(["", ""]);
+  const [proposalEndsAt, setProposalEndsAt] = useState("");
 
   const { data: ballots, isLoading } = useQuery({
     queryKey: ["/api/ballots"],
@@ -75,6 +84,88 @@ export default function Vote() {
       });
     }
   });
+
+  const createProposalMutation = useMutation({
+    mutationFn: async (proposalData: any) => {
+      return apiRequest("POST", "/api/ballots", proposalData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/ballots"] });
+      toast({
+        title: "Proposal Submitted",
+        description: "Your proposal has been submitted and is awaiting admin approval before it becomes active.",
+      });
+      setIsProposalDialogOpen(false);
+      setProposalTitle("");
+      setProposalDescription("");
+      setProposalOptions(["", ""]);
+      setProposalEndsAt("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Submission Failed",
+        description: error.message || "Unable to submit proposal. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const handleAddOption = () => {
+    setProposalOptions([...proposalOptions, ""]);
+  };
+
+  const handleRemoveOption = (index: number) => {
+    if (proposalOptions.length > 2) {
+      setProposalOptions(proposalOptions.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleOptionChange = (index: number, value: string) => {
+    const newOptions = [...proposalOptions];
+    newOptions[index] = value;
+    setProposalOptions(newOptions);
+  };
+
+  const handleCreateProposal = () => {
+    const validOptions = proposalOptions.filter(opt => opt.trim() !== "");
+    
+    if (!proposalTitle.trim()) {
+      toast({
+        title: "Title Required",
+        description: "Please enter a proposal title.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (!proposalDescription.trim()) {
+      toast({
+        title: "Description Required",
+        description: "Please enter a proposal description.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (validOptions.length < 2) {
+      toast({
+        title: "Options Required",
+        description: "Please provide at least 2 voting options.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    createProposalMutation.mutate({
+      title: proposalTitle,
+      description: proposalDescription,
+      options: validOptions,
+      endsAt: proposalEndsAt || null,
+      status: "pending",
+      quorumRequired: 70,
+      secretVoteLimit: 20
+    });
+  };
 
   const handleVote = (ballotId: string) => {
     if (!selectedOption) {
@@ -132,10 +223,112 @@ export default function Vote() {
               </div>
               
               {canPropose && (
-                <Button data-testid="button-create-proposal">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Proposal
-                </Button>
+                <Dialog open={isProposalDialogOpen} onOpenChange={setIsProposalDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button data-testid="button-create-proposal">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Proposal
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>Create New Proposal</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="proposal-title">Title</Label>
+                        <Input
+                          id="proposal-title"
+                          placeholder="Enter proposal title"
+                          value={proposalTitle}
+                          onChange={(e) => setProposalTitle(e.target.value)}
+                          data-testid="input-proposal-title"
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="proposal-description">Description</Label>
+                        <Textarea
+                          id="proposal-description"
+                          placeholder="Describe your proposal in detail"
+                          value={proposalDescription}
+                          onChange={(e) => setProposalDescription(e.target.value)}
+                          rows={4}
+                          data-testid="textarea-proposal-description"
+                        />
+                      </div>
+                      
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <Label>Voting Options</Label>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={handleAddOption}
+                            data-testid="button-add-option"
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add Option
+                          </Button>
+                        </div>
+                        <div className="space-y-2">
+                          {proposalOptions.map((option, index) => (
+                            <div key={index} className="flex items-center space-x-2">
+                              <Input
+                                placeholder={`Option ${index + 1}`}
+                                value={option}
+                                onChange={(e) => handleOptionChange(index, e.target.value)}
+                                data-testid={`input-option-${index}`}
+                              />
+                              {proposalOptions.length > 2 && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleRemoveOption(index)}
+                                  data-testid={`button-remove-option-${index}`}
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="proposal-ends-at">End Date (Optional)</Label>
+                        <Input
+                          id="proposal-ends-at"
+                          type="datetime-local"
+                          value={proposalEndsAt}
+                          onChange={(e) => setProposalEndsAt(e.target.value)}
+                          data-testid="input-proposal-ends-at"
+                        />
+                      </div>
+                      
+                      <div className="flex justify-end space-x-2 pt-4">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setIsProposalDialogOpen(false)}
+                          data-testid="button-cancel-proposal"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={handleCreateProposal}
+                          disabled={createProposalMutation.isPending}
+                          data-testid="button-submit-proposal"
+                        >
+                          {createProposalMutation.isPending ? "Submitting..." : "Submit Proposal"}
+                        </Button>
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
               )}
             </div>
 

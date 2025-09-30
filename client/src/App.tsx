@@ -12,6 +12,7 @@ import IntroModule from "@/pages/module/intro";
 import Vote from "@/pages/vote";
 import Treasury from "@/pages/treasury";
 import Subscribe from "@/pages/subscribe";
+import Admin from "@/pages/admin";
 
 function Router() {
   return (
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/vote" component={Vote} />
       <Route path="/treasury" component={Treasury} />
       <Route path="/subscribe" component={Subscribe} />
+      <Route path="/admin" component={Admin} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>
