@@ -57,13 +57,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const initAuth = async () => {
       if (authHelpers.isAuthenticated()) {
-        // Mock user for development - in production this would validate the token
-        setUser({
-          id: "mock-user-id",
-          email: "user@example.com",
-          username: "testuser"
-        });
-        await refreshProfile();
+        try {
+          await refreshProfile();
+          
+          const response = await fetch("/api/auth/me", {
+            headers: {
+              "Authorization": `Bearer ${authHelpers.getToken()}`
+            }
+          });
+          
+          if (response.ok) {
+            const userData = await response.json();
+            setUser(userData);
+          } else {
+            authHelpers.removeToken();
+          }
+        } catch (error) {
+          authHelpers.removeToken();
+        }
       }
       setLoading(false);
     };
@@ -73,19 +84,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     try {
-      // Mock login - in production this would use Supabase Auth
-      const mockToken = "mock-jwt-token";
-      authHelpers.setToken(mockToken);
-      
-      setUser({
-        id: "mock-user-id",
-        email,
-        username: email.split("@")[0]
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password })
       });
-      
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Login failed");
+      }
+
+      const { user, token } = await response.json();
+      authHelpers.setToken(token);
+      setUser(user);
       await refreshProfile();
     } catch (error) {
-      throw new Error("Login failed");
+      throw error;
     }
   };
 
@@ -98,17 +113,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (!response.ok) {
-        throw new Error("Signup failed");
+        const error = await response.json();
+        throw new Error(error.error || "Signup failed");
       }
 
-      const { user } = await response.json();
-      const mockToken = "mock-jwt-token";
-      authHelpers.setToken(mockToken);
-      
+      const { user, token } = await response.json();
+      authHelpers.setToken(token);
       setUser(user);
       await refreshProfile();
     } catch (error) {
-      throw new Error("Signup failed");
+      throw error;
     }
   };
 

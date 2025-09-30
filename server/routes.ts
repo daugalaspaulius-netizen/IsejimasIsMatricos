@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { storage } from "./storage";
 import { insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema } from "@shared/schema";
 import { z } from "zod";
+import { hashPassword, verifyPassword, generateToken, requireAuth, type AuthRequest } from "./auth";
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -13,31 +14,19 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2025-08-27.basil",
 });
 
-// Mock authentication middleware for development
-const requireAuth = (req: any, res: any, next: any) => {
-  // In production, this would validate JWT tokens from Supabase Auth
-  // For now, we'll mock a user session
-  if (!req.headers.authorization) {
-    return res.status(401).json({ error: "Authentication required" });
-  }
-  
-  // Mock user - in production this would be extracted from JWT
-  req.user = {
-    id: "mock-user-id",
-    email: "user@example.com",
-    username: "testuser"
-  };
-  next();
-};
-
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/signup", async (req, res) => {
     try {
-      const { email, username } = req.body;
+      const { email, username, password } = req.body;
       
-      // In production, Supabase Auth would handle this
-      const user = await storage.createUser({ email, username });
+      if (!password || password.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+      
+      const passwordHash = await hashPassword(password);
+      const user = await storage.createUser({ email, username, passwordHash });
+      
       await storage.createProfile({ 
         userId: user.id,
         displayName: username,
@@ -45,16 +34,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         currentLevel: 1
       });
       
-      res.json({ user });
+      const token = generateToken(user.id, user.email, user.username);
+      
+      res.json({ 
+        user: { id: user.id, email: user.email, username: user.username },
+        token 
+      });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
     }
   });
 
-  // Profile routes
-  app.get("/api/profile", requireAuth, async (req: any, res) => {
+  app.post("/api/auth/login", async (req, res) => {
     try {
-      const profile = await storage.getProfile(req.user.id);
+      const { email, password } = req.body;
+      
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      const isValid = await verifyPassword(password, user.passwordHash);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      const token = generateToken(user.id, user.email, user.username);
+      
+      res.json({ 
+        user: { id: user.id, email: user.email, username: user.username },
+        token 
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/auth/me", requireAuth, async (req: AuthRequest, res) => {
+    res.json(req.user);
+  });
+
+  // Profile routes
+  app.get("/api/profile", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
       if (!profile) {
         return res.status(404).json({ error: "Profile not found" });
       }
@@ -64,14 +87,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/profile/points", requireAuth, async (req: any, res) => {
+  app.post("/api/profile/points", requireAuth, async (req: AuthRequest, res) => {
     try {
       const { points, action, description } = req.body;
-      await storage.addPoints(req.user.id, points, action, description);
+      await storage.addPoints(req.user!.id, points, action, description);
       
       // Create audit log
       await storage.createAuditLog({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "points_earned",
         resource: "points",
         details: { points, action, description }
@@ -103,15 +126,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/ballots", requireAuth, async (req: any, res) => {
+  app.post("/api/ballots", requireAuth, async (req: AuthRequest, res) => {
     try {
       const ballotData = insertBallotSchema.parse({
         ...req.body,
-        proposedBy: req.user.id
+        proposedBy: req.user!.id
       });
       
       // Check if user has required level (level 6+ can propose)
-      const profile = await storage.getProfile(req.user.id);
+      const profile = await storage.getProfile(req.user!.id);
       if (!profile || profile.currentLevel < 6) {
         return res.status(403).json({ error: "Level 6 required to create proposals" });
       }
@@ -119,7 +142,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ballot = await storage.createBallot(ballotData);
       
       await storage.createAuditLog({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "ballot_created",
         resource: "ballot",
         resourceId: ballot.id,
@@ -132,19 +155,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/ballots/:id/vote", requireAuth, async (req: any, res) => {
+  app.post("/api/ballots/:id/vote", requireAuth, async (req: AuthRequest, res) => {
     try {
       const { id } = req.params;
       const { option, isSecret = false } = req.body;
       
       // Check if user has active subscription
-      const profile = await storage.getProfile(req.user.id);
+      const profile = await storage.getProfile(req.user!.id);
       if (!profile || profile.subscriptionStatus !== "active") {
         return res.status(403).json({ error: "Active subscription required to vote" });
       }
       
       // Check if user already voted
-      const hasVoted = await storage.hasUserVoted(id, req.user.id);
+      const hasVoted = await storage.hasUserVoted(id, req.user!.id);
       if (hasVoted) {
         return res.status(400).json({ error: "User has already voted on this ballot" });
       }
@@ -160,7 +183,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const voteData = insertBallotVoteSchema.parse({
         ballotId: id,
-        userId: req.user.id,
+        userId: req.user!.id,
         option,
         isSecret
       });
@@ -168,7 +191,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.vote(voteData);
       
       await storage.createAuditLog({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "vote_cast",
         resource: "ballot",
         resourceId: id,
@@ -211,17 +234,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/treasury/transactions", requireAuth, async (req: any, res) => {
+  app.post("/api/treasury/transactions", requireAuth, async (req: AuthRequest, res) => {
     try {
       const transactionData = insertTreasuryTransactionSchema.parse({
         ...req.body,
-        approvedBy: req.user.id
+        approvedBy: req.user!.id
       });
       
       const transaction = await storage.createTreasuryTransaction(transactionData);
       
       await storage.createAuditLog({
-        userId: req.user.id,
+        userId: req.user!.id,
         action: "treasury_transaction",
         resource: "treasury",
         resourceId: transaction.id,
@@ -235,9 +258,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Stripe subscription routes
-  app.post('/api/create-subscription', requireAuth, async (req: any, res) => {
+  app.post('/api/create-subscription', requireAuth, async (req: AuthRequest, res) => {
     try {
-      let user = await storage.getUser(req.user.id);
+      let user = await storage.getUser(req.user!.id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -313,9 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/points/history", requireAuth, async (req: any, res) => {
+  app.get("/api/points/history", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const history = await storage.getPointsHistory(req.user.id, 20);
+      const history = await storage.getPointsHistory(req.user!.id, 20);
       res.json(history);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
