@@ -318,7 +318,7 @@ export class DatabaseStorage implements IStorage {
 
   async processReferral(referralCode: string, referredUserId: string): Promise<void> {
     await pool.query(
-      'SELECT create_referral_by_code($1, $2)',
+      'SELECT public.create_referral_by_code($1::text, $2::uuid)',
       [referralCode, referredUserId]
     );
   }
@@ -372,7 +372,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async hideContent(contentType: string, contentId: string, reportId: string, userId: string): Promise<void> {
-    await pool.query('SELECT hide_content($1, $2)', [contentType, contentId]);
+    await pool.query('SELECT public.hide_content($1::text, $2::text)', [contentType, contentId]);
     
     await this.updateModerationReport(reportId, {
       status: 'reviewed',
@@ -383,7 +383,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async unhideContent(contentType: string, contentId: string): Promise<void> {
-    await pool.query('SELECT unhide_content($1, $2)', [contentType, contentId]);
+    await pool.query('SELECT public.unhide_content($1::text, $2::text)', [contentType, contentId]);
   }
 
   async isContentHidden(contentType: string, contentId: string): Promise<boolean> {

@@ -25,7 +25,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/signup", async (req, res) => {
     try {
-      const { email, username, password } = req.body;
+      const { email, username, password, referralCode } = req.body;
       
       if (!password || password.length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters" });
@@ -34,12 +34,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const passwordHash = await hashPassword(password);
       const user = await storage.createUser({ email, username, passwordHash });
       
+      // Create profile
       await storage.createProfile({ 
         userId: user.id,
         displayName: username,
         totalPoints: 0,
         currentLevel: 1
       });
+      
+      // Award onboarding points (creates points_ledger entry)
+      await storage.addPoints(user.id, 50, 'onboarding', 'Welcome! You earned your first points.');
+      
+      // Process referral if code provided
+      if (referralCode) {
+        try {
+          await storage.processReferral(referralCode, user.id);
+        } catch (error) {
+          console.error('Referral processing error:', error);
+        }
+      }
       
       const token = generateToken(user.id, user.email, user.username);
       
