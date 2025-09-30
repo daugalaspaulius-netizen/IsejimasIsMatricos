@@ -69,6 +69,10 @@ export interface IStorage {
   // Levels & Points
   getPointsHistory(userId: string, limit?: number): Promise<PointsLedger[]>;
   getLeaderboard(limit?: number): Promise<Array<Profile & { user: User }>>;
+  
+  // Referrals
+  processReferral(referralCode: string, referredUserId: string): Promise<void>;
+  getReferrals(limit?: number): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -300,6 +304,28 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
 
     return result.map(row => ({ ...row.profiles, user: row.users }));
+  }
+
+  async processReferral(referralCode: string, referredUserId: string): Promise<void> {
+    await pool.query(
+      'SELECT create_referral_by_code($1, $2)',
+      [referralCode, referredUserId]
+    );
+  }
+
+  async getReferrals(limit = 50): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT r.*, 
+        u1.username as referrer_username, 
+        u2.username as referred_username
+      FROM referrals r
+      LEFT JOIN users u1 ON r.referrer_id = u1.id
+      LEFT JOIN users u2 ON r.referred_id = u2.id
+      ORDER BY r.created_at DESC
+      LIMIT $1`,
+      [limit]
+    );
+    return result.rows;
   }
 }
 

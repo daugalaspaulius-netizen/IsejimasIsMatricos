@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -13,6 +14,7 @@ import Vote from "@/pages/vote";
 import Treasury from "@/pages/treasury";
 import Subscribe from "@/pages/subscribe";
 import Admin from "@/pages/admin";
+import Profile from "@/pages/profile";
 
 function Router() {
   return (
@@ -24,6 +26,7 @@ function Router() {
       <Route path="/treasury" component={Treasury} />
       <Route path="/subscribe" component={Subscribe} />
       <Route path="/admin" component={Admin} />
+      <Route path="/profile" component={Profile} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>
@@ -31,6 +34,15 @@ function Router() {
 }
 
 function App() {
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const refCode = urlParams.get('ref');
+    
+    if (refCode) {
+      localStorage.setItem('pendingReferralCode', refCode);
+    }
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>

@@ -455,6 +455,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Referral routes
+  app.post("/api/referrals/process", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { referralCode } = req.body;
+      
+      if (!referralCode) {
+        return res.status(400).json({ error: "Referral code required" });
+      }
+      
+      await storage.processReferral(referralCode, req.user!.id);
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "referral_processed",
+        resource: "referral",
+        details: { referralCode }
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/referrals", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      
+      if (!profile?.isEmployee) {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      const referrals = await storage.getReferrals(50);
+      res.json(referrals);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

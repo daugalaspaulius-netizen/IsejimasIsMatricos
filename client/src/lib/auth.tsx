@@ -54,6 +54,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const processReferralIfNeeded = async () => {
+    const pendingCode = localStorage.getItem('pendingReferralCode');
+    if (!pendingCode) return;
+
+    try {
+      const response = await fetch("/api/referrals/process", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${authHelpers.getToken()}`
+        },
+        body: JSON.stringify({ referralCode: pendingCode })
+      });
+
+      if (response.ok) {
+        localStorage.removeItem('pendingReferralCode');
+      }
+    } catch (error) {
+      console.error("Failed to process referral:", error);
+    }
+  };
+
   useEffect(() => {
     const initAuth = async () => {
       if (authHelpers.isAuthenticated()) {
@@ -99,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authHelpers.setToken(token);
       setUser(user);
       await refreshProfile();
+      await processReferralIfNeeded();
     } catch (error) {
       throw error;
     }
@@ -121,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authHelpers.setToken(token);
       setUser(user);
       await refreshProfile();
+      await processReferralIfNeeded();
     } catch (error) {
       throw error;
     }

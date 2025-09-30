@@ -105,6 +105,20 @@ export const referrals = pgTable("referrals", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const moderationReports = pgTable("moderation_reports", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  reporterId: uuid("reporter_id").references(() => users.id).notNull(),
+  contentType: text("content_type").notNull(), // 'ballot', 'comment', 'user'
+  contentId: text("content_id").notNull(),
+  reason: text("reason").notNull(), // 'spam', 'hate', 'off-topic', 'other'
+  description: text("description"),
+  status: text("status").default("pending").notNull(), // 'pending', 'reviewed', 'dismissed'
+  reviewedBy: uuid("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  contentHidden: boolean("content_hidden").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true, createdAt: true, updatedAt: true });
@@ -114,6 +128,7 @@ export const insertBallotVoteSchema = createInsertSchema(ballotVotes).omit({ id:
 export const insertTreasuryTransactionSchema = createInsertSchema(treasuryTransactions).omit({ id: true, createdAt: true });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
+export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ id: true, createdAt: true, reviewedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -132,3 +147,5 @@ export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertModerationReport = z.infer<typeof insertModerationReportSchema>;
+export type ModerationReport = typeof moderationReports.$inferSelect;
