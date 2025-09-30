@@ -172,12 +172,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "User has already voted on this ballot" });
       }
       
-      // Check secret vote limit
+      // Check secret vote limit (20% cap)
       if (isSecret) {
         const stats = await storage.getBallotStats(id);
-        const secretPercentage = (stats.secretVotes / Math.max(stats.totalVotes, 1)) * 100;
-        if (secretPercentage >= 20) {
-          return res.status(400).json({ error: "Secret vote limit (20%) exceeded" });
+        const ballot = await storage.getBallot(id);
+        
+        const newSecretVotes = stats.secretVotes + 1;
+        const newTotalVotes = stats.totalVotes + 1;
+        const secretLimit = ballot?.secretVoteLimit || 20;
+        
+        // If limit is 0, no secret votes allowed
+        if (secretLimit === 0) {
+          return res.status(400).json({ 
+            error: `Secret votes are not allowed for this ballot.` 
+          });
+        }
+        
+        // Calculate max allowed secret votes (at least 1 if limit > 0, otherwise use percentage)
+        const maxAllowedSecretVotes = Math.max(1, Math.floor((secretLimit / 100) * newTotalVotes));
+        
+        if (newSecretVotes > maxAllowedSecretVotes) {
+          return res.status(400).json({ 
+            error: `Secret vote limit (${secretLimit}%) would be exceeded. Currently ${stats.secretVotes}/${stats.totalVotes} secret votes. Maximum allowed: ${maxAllowedSecretVotes}` 
+          });
         }
       }
       
@@ -221,10 +238,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/ballots/:id/close", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { id } = req.params;
+      const ballot = await storage.getBallot(id);
+      
+      if (!ballot) {
+        return res.status(404).json({ error: "Ballot not found" });
+      }
+      
+      // Only the proposer can close the ballot
+      if (ballot.proposedBy !== req.user!.id) {
+        return res.status(403).json({ error: "Only the ballot proposer can close it" });
+      }
+      
+      const stats = await storage.getBallotStats(id);
+      
+      // Enforce quorum requirement
+      if (!stats.quorumMet) {
+        return res.status(400).json({ 
+          error: `Quorum not met. Required: ${ballot.quorumRequired}%, Current: ${Math.round(stats.participationPercentage)}% (${stats.totalVotes}/${stats.eligibleVoters} eligible voters)` 
+        });
+      }
+      
+      await storage.updateBallot(id, { status: "completed" });
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "ballot_closed",
+        resource: "ballot",
+        resourceId: id,
+        details: { quorumMet: stats.quorumMet, totalVotes: stats.totalVotes }
+      });
+      
+      res.json({ success: true, stats });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   // Treasury routes
   app.get("/api/treasury", async (req, res) => {
     try {
-      const transactions = await storage.getTreasuryTransactions(20);
+      const transactions = await storage.getTreasuryTransactions(50);
       const balance = await storage.getTreasuryBalance();
       const monthlyContributions = await storage.getMonthlyContributions();
       

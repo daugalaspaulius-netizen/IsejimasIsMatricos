@@ -39,6 +39,7 @@ export interface IStorage {
   getBallots(status?: string): Promise<Ballot[]>;
   getBallot(id: string): Promise<Ballot | undefined>;
   createBallot(ballot: InsertBallot): Promise<Ballot>;
+  updateBallot(id: string, updates: Partial<Ballot>): Promise<Ballot>;
   vote(vote: InsertBallotVote): Promise<void>;
   getBallotVotes(ballotId: string): Promise<BallotVote[]>;
   hasUserVoted(ballotId: string, userId: string): Promise<boolean>;
@@ -47,6 +48,8 @@ export interface IStorage {
     secretVotes: number;
     quorumMet: boolean;
     voteCounts: Record<string, number>;
+    eligibleVoters: number;
+    participationPercentage: number;
   }>;
   
   // Treasury
@@ -152,6 +155,15 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async updateBallot(id: string, updates: Partial<Ballot>): Promise<Ballot> {
+    const result = await db
+      .update(ballots)
+      .set(updates)
+      .where(eq(ballots.id, id))
+      .returning();
+    return result[0];
+  }
+
   async vote(vote: InsertBallotVote): Promise<void> {
     await db.insert(ballotVotes).values(vote);
   }
@@ -173,6 +185,8 @@ export class DatabaseStorage implements IStorage {
     secretVotes: number;
     quorumMet: boolean;
     voteCounts: Record<string, number>;
+    eligibleVoters: number;
+    participationPercentage: number;
   }> {
     const votes = await this.getBallotVotes(ballotId);
     const ballot = await this.getBallot(ballotId);
@@ -187,7 +201,8 @@ export class DatabaseStorage implements IStorage {
       .where(eq(profiles.subscriptionStatus, "active"));
     
     const eligibleVoters = eligibleVotersResult[0].count;
-    const quorumMet = (totalVotes / eligibleVoters) * 100 >= (ballot?.quorumRequired || 70);
+    const participationPercentage = eligibleVoters > 0 ? (totalVotes / eligibleVoters) * 100 : 0;
+    const quorumMet = participationPercentage >= (ballot?.quorumRequired || 70);
     
     const voteCounts = votes.reduce((acc, vote) => {
       if (!vote.isSecret) {
@@ -196,7 +211,7 @@ export class DatabaseStorage implements IStorage {
       return acc;
     }, {} as Record<string, number>);
 
-    return { totalVotes, secretVotes, quorumMet, voteCounts };
+    return { totalVotes, secretVotes, quorumMet, voteCounts, eligibleVoters, participationPercentage };
   }
 
   async getTreasuryTransactions(limit = 50): Promise<TreasuryTransaction[]> {

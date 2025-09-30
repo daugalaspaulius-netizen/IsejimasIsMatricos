@@ -237,10 +237,10 @@ export default function Treasury() {
           {/* Recent Transactions */}
           <section className="space-y-6" data-testid="section-recent-transactions">
             <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold">Recent Transactions</h2>
-              <Button variant="outline" size="sm" data-testid="button-view-all-transactions">
-                View All →
-              </Button>
+              <h2 className="text-2xl font-bold">Transaction History</h2>
+              <span className="text-sm text-muted-foreground">
+                Showing last {transactions.length} transactions
+              </span>
             </div>
             
             <Card className="glass-card bg-card/50 backdrop-blur-sm border border-border/50">
@@ -254,8 +254,8 @@ export default function Treasury() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {transactions.slice(0, 10).map((transaction) => (
+                  <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
+                    {transactions.map((transaction) => (
                       <div 
                         key={transaction.id} 
                         className="flex items-center justify-between p-4 bg-secondary/20 rounded-lg"
