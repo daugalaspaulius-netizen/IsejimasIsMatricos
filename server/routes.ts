@@ -564,13 +564,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         FROM pg_proc p
         LEFT JOIN pg_namespace n ON p.pronamespace = n.oid
         WHERE n.nspname IN ('public')
-        AND p.proname LIKE '%referral%' OR p.proname LIKE '%hide%' OR p.proname LIKE '%unhide%'
+        AND (p.proname LIKE '%referral%' OR p.proname LIKE '%hide%' OR p.proname LIKE '%unhide%')
         ORDER BY schema, function_name
       `);
       
       res.json({ 
         success: true, 
         functions: functionsResult.rows
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message, stack: error.stack });
+    }
+  });
+
+  // Debug endpoint to list tables
+  app.get("/api/_debug/tables", async (req, res) => {
+    try {
+      const tablesResult = await pool.query(`
+        SELECT 
+          schemaname,
+          tablename
+        FROM pg_tables
+        WHERE schemaname = 'public'
+        AND (
+          tablename LIKE '%referral%' 
+          OR tablename LIKE '%moderation%' 
+          OR tablename LIKE '%hidden%'
+          OR tablename LIKE '%points_ledger%'
+        )
+        ORDER BY tablename
+      `);
+      
+      res.json({ 
+        success: true, 
+        tables: tablesResult.rows
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message, stack: error.stack });
