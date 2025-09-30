@@ -70,7 +70,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         token 
       });
     } catch (error: any) {
-      res.status(400).json({ error: error.message });
+      console.error('Signup error:', error);
+      res.status(400).json({ error: error.message || error.toString() });
     }
   });
 
