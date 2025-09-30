@@ -1,5 +1,5 @@
-import { drizzle } from "drizzle-orm/neon-http";
-import { neon } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
 import { 
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
@@ -10,12 +10,17 @@ import {
   type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger
 } from "@shared/schema";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL environment variable is required");
+// Use Replit database if DATABASE_URL is not properly set
+const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
+  ? `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`
+  : process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL or PG* environment variables are required");
 }
 
-const connection = neon(process.env.DATABASE_URL);
-const db = drizzle(connection);
+const pool = new Pool({ connectionString: databaseUrl });
+const db = drizzle(pool);
 
 export interface IStorage {
   // Users
