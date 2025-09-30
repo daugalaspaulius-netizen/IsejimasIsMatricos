@@ -1,0 +1,309 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import Stripe from "stripe";
+import { storage } from "./storage";
+import { insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema } from "@shared/schema";
+import { z } from "zod";
+
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: "2023-10-16",
+});
+
+// Mock authentication middleware for development
+const requireAuth = (req: any, res: any, next: any) => {
+  // In production, this would validate JWT tokens from Supabase Auth
+  // For now, we'll mock a user session
+  if (!req.headers.authorization) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+  
+  // Mock user - in production this would be extracted from JWT
+  req.user = {
+    id: "mock-user-id",
+    email: "user@example.com",
+    username: "testuser"
+  };
+  next();
+};
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth routes
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const { email, username } = req.body;
+      
+      // In production, Supabase Auth would handle this
+      const user = await storage.createUser({ email, username });
+      await storage.createProfile({ 
+        userId: user.id,
+        displayName: username,
+        totalPoints: 0,
+        currentLevel: 1
+      });
+      
+      res.json({ user });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Profile routes
+  app.get("/api/profile", requireAuth, async (req: any, res) => {
+    try {
+      const profile = await storage.getProfile(req.user.id);
+      if (!profile) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      res.json(profile);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/profile/points", requireAuth, async (req: any, res) => {
+    try {
+      const { points, action, description } = req.body;
+      await storage.addPoints(req.user.id, points, action, description);
+      
+      // Create audit log
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: "points_earned",
+        resource: "points",
+        details: { points, action, description }
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Voting routes
+  app.get("/api/ballots", async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const ballots = await storage.getBallots(status);
+      
+      // Add vote stats to each ballot
+      const ballotsWithStats = await Promise.all(
+        ballots.map(async (ballot) => {
+          const stats = await storage.getBallotStats(ballot.id);
+          return { ...ballot, stats };
+        })
+      );
+      
+      res.json(ballotsWithStats);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ballots", requireAuth, async (req: any, res) => {
+    try {
+      const ballotData = insertBallotSchema.parse({
+        ...req.body,
+        proposedBy: req.user.id
+      });
+      
+      // Check if user has required level (level 6+ can propose)
+      const profile = await storage.getProfile(req.user.id);
+      if (!profile || profile.currentLevel < 6) {
+        return res.status(403).json({ error: "Level 6 required to create proposals" });
+      }
+      
+      const ballot = await storage.createBallot(ballotData);
+      
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: "ballot_created",
+        resource: "ballot",
+        resourceId: ballot.id,
+        details: { title: ballot.title }
+      });
+      
+      res.json(ballot);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ballots/:id/vote", requireAuth, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { option, isSecret = false } = req.body;
+      
+      // Check if user has active subscription
+      const profile = await storage.getProfile(req.user.id);
+      if (!profile || profile.subscriptionStatus !== "active") {
+        return res.status(403).json({ error: "Active subscription required to vote" });
+      }
+      
+      // Check if user already voted
+      const hasVoted = await storage.hasUserVoted(id, req.user.id);
+      if (hasVoted) {
+        return res.status(400).json({ error: "User has already voted on this ballot" });
+      }
+      
+      // Check secret vote limit
+      if (isSecret) {
+        const stats = await storage.getBallotStats(id);
+        const secretPercentage = (stats.secretVotes / Math.max(stats.totalVotes, 1)) * 100;
+        if (secretPercentage >= 20) {
+          return res.status(400).json({ error: "Secret vote limit (20%) exceeded" });
+        }
+      }
+      
+      const voteData = insertBallotVoteSchema.parse({
+        ballotId: id,
+        userId: req.user.id,
+        option,
+        isSecret
+      });
+      
+      await storage.vote(voteData);
+      
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: "vote_cast",
+        resource: "ballot",
+        resourceId: id,
+        details: { option, isSecret }
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/ballots/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const ballot = await storage.getBallot(id);
+      if (!ballot) {
+        return res.status(404).json({ error: "Ballot not found" });
+      }
+      
+      const votes = await storage.getBallotVotes(id);
+      const stats = await storage.getBallotStats(id);
+      
+      res.json({ ...ballot, votes, stats });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Treasury routes
+  app.get("/api/treasury", async (req, res) => {
+    try {
+      const transactions = await storage.getTreasuryTransactions(20);
+      const balance = await storage.getTreasuryBalance();
+      const monthlyContributions = await storage.getMonthlyContributions();
+      
+      res.json({ transactions, balance, monthlyContributions });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/treasury/transactions", requireAuth, async (req: any, res) => {
+    try {
+      const transactionData = insertTreasuryTransactionSchema.parse({
+        ...req.body,
+        approvedBy: req.user.id
+      });
+      
+      const transaction = await storage.createTreasuryTransaction(transactionData);
+      
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: "treasury_transaction",
+        resource: "treasury",
+        resourceId: transaction.id,
+        details: { type: transaction.type, amount: transaction.amount, category: transaction.category }
+      });
+      
+      res.json(transaction);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Stripe subscription routes
+  app.post('/api/create-subscription', requireAuth, async (req: any, res) => {
+    try {
+      let user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check if user already has subscription
+      if (user.stripeSubscriptionId) {
+        const subscription = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
+        return res.json({
+          subscriptionId: subscription.id,
+          clientSecret: subscription.latest_invoice?.payment_intent?.client_secret,
+        });
+      }
+
+      // Create Stripe customer if needed
+      if (!user.stripeCustomerId) {
+        const customer = await stripe.customers.create({
+          email: user.email,
+          name: user.username,
+        });
+        user = await storage.updateStripeCustomerId(user.id, customer.id);
+      }
+
+      // Create subscription
+      const subscription = await stripe.subscriptions.create({
+        customer: user.stripeCustomerId,
+        items: [{
+          price: process.env.STRIPE_PRICE_ID || "price_test", // User needs to set this
+        }],
+        payment_behavior: 'default_incomplete',
+        expand: ['latest_invoice.payment_intent'],
+      });
+
+      // Update user with subscription ID
+      await storage.updateProfile(user.id, {
+        subscriptionStatus: "active",
+        subscriptionAmount: "5.00" // Default amount
+      });
+
+      res.json({
+        subscriptionId: subscription.id,
+        clientSecret: subscription.latest_invoice?.payment_intent?.client_secret,
+      });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Points and leaderboard
+  app.get("/api/leaderboard", async (req, res) => {
+    try {
+      const leaderboard = await storage.getLeaderboard(10);
+      res.json(leaderboard);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/points/history", requireAuth, async (req: any, res) => {
+    try {
+      const history = await storage.getPointsHistory(req.user.id, 20);
+      res.json(history);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

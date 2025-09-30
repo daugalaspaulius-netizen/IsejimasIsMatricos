@@ -1,0 +1,286 @@
+import { drizzle } from "drizzle-orm/neon-http";
+import { neon } from "@neondatabase/serverless";
+import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
+import { 
+  users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
+  subscriptions, auditLogs,
+  type User, type Profile, type InsertUser, type InsertProfile, 
+  type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
+  type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
+  type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger
+} from "@shared/schema";
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL environment variable is required");
+}
+
+const connection = neon(process.env.DATABASE_URL);
+const db = drizzle(connection);
+
+export interface IStorage {
+  // Users
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateStripeCustomerId(userId: string, customerId: string): Promise<User>;
+  
+  // Profiles
+  getProfile(userId: string): Promise<Profile | undefined>;
+  createProfile(profile: InsertProfile): Promise<Profile>;
+  updateProfile(userId: string, updates: Partial<Profile>): Promise<Profile>;
+  addPoints(userId: string, points: number, action: string, description?: string): Promise<void>;
+  
+  // Ballots & Voting
+  getBallots(status?: string): Promise<Ballot[]>;
+  getBallot(id: string): Promise<Ballot | undefined>;
+  createBallot(ballot: InsertBallot): Promise<Ballot>;
+  vote(vote: InsertBallotVote): Promise<void>;
+  getBallotVotes(ballotId: string): Promise<BallotVote[]>;
+  hasUserVoted(ballotId: string, userId: string): Promise<boolean>;
+  getBallotStats(ballotId: string): Promise<{
+    totalVotes: number;
+    secretVotes: number;
+    quorumMet: boolean;
+    voteCounts: Record<string, number>;
+  }>;
+  
+  // Treasury
+  getTreasuryTransactions(limit?: number): Promise<TreasuryTransaction[]>;
+  createTreasuryTransaction(transaction: InsertTreasuryTransaction): Promise<TreasuryTransaction>;
+  getTreasuryBalance(): Promise<number>;
+  getMonthlyContributions(): Promise<number>;
+  
+  // Subscriptions
+  getSubscription(userId: string): Promise<any>;
+  createSubscription(subscription: InsertSubscription): Promise<any>;
+  updateSubscription(userId: string, updates: Partial<any>): Promise<any>;
+  
+  // Audit Logs
+  createAuditLog(log: InsertAuditLog): Promise<void>;
+  
+  // Levels & Points
+  getPointsHistory(userId: string, limit?: number): Promise<PointsLedger[]>;
+  getLeaderboard(limit?: number): Promise<Array<Profile & { user: User }>>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    return result[0];
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const result = await db.insert(users).values(user).returning();
+    return result[0];
+  }
+
+  async updateStripeCustomerId(userId: string, customerId: string): Promise<User> {
+    const result = await db
+      .update(users)
+      .set({ stripeCustomerId: customerId })
+      .where(eq(users.id, userId))
+      .returning();
+    return result[0];
+  }
+
+  async getProfile(userId: string): Promise<Profile | undefined> {
+    const result = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
+    return result[0];
+  }
+
+  async createProfile(profile: InsertProfile): Promise<Profile> {
+    const result = await db.insert(profiles).values(profile).returning();
+    return result[0];
+  }
+
+  async updateProfile(userId: string, updates: Partial<Profile>): Promise<Profile> {
+    const result = await db
+      .update(profiles)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(profiles.userId, userId))
+      .returning();
+    return result[0];
+  }
+
+  async addPoints(userId: string, points: number, action: string, description?: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      // Add points to ledger
+      await tx.insert(pointsLedger).values({
+        userId,
+        action,
+        points,
+        description,
+      });
+
+      // Update profile total points
+      await tx
+        .update(profiles)
+        .set({
+          totalPoints: sql`${profiles.totalPoints} + ${points}`,
+          currentLevel: sql`GREATEST(1, FLOOR((${profiles.totalPoints} + ${points}) / 100) + 1)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(profiles.userId, userId));
+    });
+  }
+
+  async getBallots(status?: string): Promise<Ballot[]> {
+    const query = db.select().from(ballots);
+    if (status) {
+      query.where(eq(ballots.status, status));
+    }
+    return query.orderBy(desc(ballots.createdAt));
+  }
+
+  async getBallot(id: string): Promise<Ballot | undefined> {
+    const result = await db.select().from(ballots).where(eq(ballots.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createBallot(ballot: InsertBallot): Promise<Ballot> {
+    const result = await db.insert(ballots).values(ballot).returning();
+    return result[0];
+  }
+
+  async vote(vote: InsertBallotVote): Promise<void> {
+    await db.insert(ballotVotes).values(vote);
+  }
+
+  async getBallotVotes(ballotId: string): Promise<BallotVote[]> {
+    return db.select().from(ballotVotes).where(eq(ballotVotes.ballotId, ballotId));
+  }
+
+  async hasUserVoted(ballotId: string, userId: string): Promise<boolean> {
+    const result = await db
+      .select({ count: count() })
+      .from(ballotVotes)
+      .where(and(eq(ballotVotes.ballotId, ballotId), eq(ballotVotes.userId, userId)));
+    return result[0].count > 0;
+  }
+
+  async getBallotStats(ballotId: string): Promise<{
+    totalVotes: number;
+    secretVotes: number;
+    quorumMet: boolean;
+    voteCounts: Record<string, number>;
+  }> {
+    const votes = await this.getBallotVotes(ballotId);
+    const ballot = await this.getBallot(ballotId);
+    
+    const totalVotes = votes.length;
+    const secretVotes = votes.filter(v => v.isSecret).length;
+    
+    // Calculate total eligible voters (active subscribers)
+    const eligibleVotersResult = await db
+      .select({ count: count() })
+      .from(profiles)
+      .where(eq(profiles.subscriptionStatus, "active"));
+    
+    const eligibleVoters = eligibleVotersResult[0].count;
+    const quorumMet = (totalVotes / eligibleVoters) * 100 >= (ballot?.quorumRequired || 70);
+    
+    const voteCounts = votes.reduce((acc, vote) => {
+      if (!vote.isSecret) {
+        acc[vote.option] = (acc[vote.option] || 0) + 1;
+      }
+      return acc;
+    }, {} as Record<string, number>);
+
+    return { totalVotes, secretVotes, quorumMet, voteCounts };
+  }
+
+  async getTreasuryTransactions(limit = 50): Promise<TreasuryTransaction[]> {
+    return db
+      .select()
+      .from(treasuryTransactions)
+      .orderBy(desc(treasuryTransactions.createdAt))
+      .limit(limit);
+  }
+
+  async createTreasuryTransaction(transaction: InsertTreasuryTransaction): Promise<TreasuryTransaction> {
+    const result = await db.insert(treasuryTransactions).values(transaction).returning();
+    return result[0];
+  }
+
+  async getTreasuryBalance(): Promise<number> {
+    const result = await db
+      .select({
+        income: sum(sql`CASE WHEN type = 'income' THEN amount ELSE 0 END`),
+        expenses: sum(sql`CASE WHEN type = 'expense' THEN amount ELSE 0 END`),
+      })
+      .from(treasuryTransactions);
+    
+    const income = Number(result[0].income) || 0;
+    const expenses = Number(result[0].expenses) || 0;
+    return income - expenses;
+  }
+
+  async getMonthlyContributions(): Promise<number> {
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
+    const result = await db
+      .select({ total: sum(treasuryTransactions.amount) })
+      .from(treasuryTransactions)
+      .where(
+        and(
+          eq(treasuryTransactions.type, "income"),
+          eq(treasuryTransactions.category, "subscription"),
+          sql`${treasuryTransactions.createdAt} >= ${startOfMonth}`
+        )
+      );
+
+    return Number(result[0].total) || 0;
+  }
+
+  async getSubscription(userId: string): Promise<any> {
+    const result = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1);
+    return result[0];
+  }
+
+  async createSubscription(subscription: InsertSubscription): Promise<any> {
+    const result = await db.insert(subscriptions).values(subscription).returning();
+    return result[0];
+  }
+
+  async updateSubscription(userId: string, updates: Partial<any>): Promise<any> {
+    const result = await db
+      .update(subscriptions)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(subscriptions.userId, userId))
+      .returning();
+    return result[0];
+  }
+
+  async createAuditLog(log: InsertAuditLog): Promise<void> {
+    await db.insert(auditLogs).values(log);
+  }
+
+  async getPointsHistory(userId: string, limit = 20): Promise<PointsLedger[]> {
+    return db
+      .select()
+      .from(pointsLedger)
+      .where(eq(pointsLedger.userId, userId))
+      .orderBy(desc(pointsLedger.createdAt))
+      .limit(limit);
+  }
+
+  async getLeaderboard(limit = 10): Promise<Array<Profile & { user: User }>> {
+    const result = await db
+      .select()
+      .from(profiles)
+      .innerJoin(users, eq(profiles.userId, users.id))
+      .orderBy(desc(profiles.totalPoints))
+      .limit(limit);
+
+    return result.map(row => ({ ...row.profiles, user: row.users }));
+  }
+}
+
+export const storage = new DatabaseStorage();
