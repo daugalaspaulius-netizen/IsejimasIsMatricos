@@ -1,0 +1,104 @@
+I want you to build a web application called "Exit from the Matrix" using Next.js and Supabase. Follow these instructions carefully and generate the project structure and code accordingly:
+
+🧠 1. Core Idea
+
+The app is a community platform for people who want to "exit the matrix" by participating in collective decision-making and budget allocation.
+
+It will use Supabase for the database, authentication, and storage.
+
+The backend logic must allow users to earn points, unlock levels, vote on proposals, and see a transparent treasury.
+
+🧱 2. MVP Features (first version must include)
+A) Onboarding Module
+
+First page: introduction about "the matrix", main goals, why attention and action matter.
+
+A video section (from Supabase Storage).
+
+After watching, the user clicks a button → receives 50 points.
+
+After passing basic tests, the user unlocks next levels and access to community discussions.
+
+B) Points & Levels System
+
+Each action gives points: watching videos, completing tests, sharing app links, participating in discussions, inviting new users.
+
+Points unlock levels (e.g., Level 6 = access to view voting proposals).
+
+Points never expire.
+
+C) Subscription & Voting Rights
+
+A user without a subscription can view but not vote.
+
+A user with a subscription (1–5 €/month) can vote.
+
+All votes are public by default.
+
+Up to 20 % of votes can be secret, but only if the voter chooses "secret" before voting and the total secret votes do not exceed 20 % of all submitted votes.
+
+D) Voting System
+
+Quorum: 70 %.
+
+Voting stays open until quorum is reached.
+
+Users propose topics only after reaching a required level.
+
+Votes show a public list of voters and their choices, except for secret votes.
+
+E) Treasury & Budget
+
+Monthly contributions and all incoming funds are shown in a public treasury dashboard.
+
+Example budget split: 30 % platform, 20 % content, 10 % communication, 10 % employees.
+
+Users vote on how to use funds.
+
+F) Employee Role
+
+If a user becomes an employee (after meeting requirements), they lose voting rights to avoid conflicts of interest.
+
+Employees get paid from a 10 % maximum fund.
+
+Payment is base salary + KPI bonus based on performance (not per referral).
+
+🛠️ 3. Technical Requirements
+
+Use Supabase for database, authentication, and storage.
+
+Use .env variables: NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
+
+Create pages:
+
+/ – home + introduction
+
+/module/intro – first onboarding module with points
+
+/vote – voting page with public/secret vote option and 20% cap check
+
+/treasury – transparent treasury dashboard
+
+Add a points ledger and voting logic based on the above rules.
+
+⚙️ Additional Rules
+
+1 person = 1 vote (subscription size does NOT affect vote weight).
+
+Data retention: store user data until account deletion.
+
+Audit log for all votes and treasury transactions.
+
+Add protection against double voting and spam.
+
+Include moderation system: users who reach a high level can moderate discussions.
+
+📦 Deliverables
+
+Complete project structure with files.
+
+Working pages: index.js, module/intro.js, vote.js, treasury.js.
+
+Example Supabase table names: users, profiles, points_ledger, ballots, ballot_votes, treasury_transactions.
+
+Please generate all the code, pages, components, and environment setup so I can just paste my Supabase URL and keys and run the project.
