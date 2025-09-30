@@ -15,6 +15,7 @@ import Treasury from "@/pages/treasury";
 import Subscribe from "@/pages/subscribe";
 import Admin from "@/pages/admin";
 import Profile from "@/pages/profile";
+import Moderation from "@/pages/moderation";
 
 function Router() {
   return (
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/subscribe" component={Subscribe} />
       <Route path="/admin" component={Admin} />
       <Route path="/profile" component={Profile} />
+      <Route path="/moderation" component={Moderation} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>

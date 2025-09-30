@@ -382,10 +382,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ? await stripe.invoices.retrieve(subscription.latest_invoice)
           : subscription.latest_invoice;
         
-        const paymentIntent = invoice?.payment_intent;
+        const paymentIntent = (invoice as any)?.payment_intent;
         const clientSecret = typeof paymentIntent === 'string'
           ? (await stripe.paymentIntents.retrieve(paymentIntent)).client_secret
-          : (paymentIntent as any)?.client_secret;
+          : paymentIntent?.client_secret;
         
         return res.json({
           subscriptionId: subscription.id,
@@ -422,10 +422,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await stripe.invoices.retrieve(subscription.latest_invoice)
         : subscription.latest_invoice;
 
-      const paymentIntent = invoice?.payment_intent;
+      const paymentIntent = (invoice as any)?.payment_intent;
       const clientSecret = typeof paymentIntent === 'string'
         ? (await stripe.paymentIntents.retrieve(paymentIntent)).client_secret
-        : (paymentIntent as any)?.client_secret;
+        : paymentIntent?.client_secret;
 
       res.json({
         subscriptionId: subscription.id,
@@ -491,6 +491,132 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(referrals);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Moderation routes
+  app.post("/api/moderation/report", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { contentType, contentId, reason, description } = req.body;
+      
+      // Rate limiting: max 5 reports per hour
+      const recentReports = await storage.getReportCountForUser(req.user!.id, 1);
+      if (recentReports >= 5) {
+        return res.status(429).json({ error: "Too many reports. Please try again later." });
+      }
+      
+      const report = await storage.createModerationReport({
+        reporterId: req.user!.id,
+        contentType,
+        contentId,
+        reason,
+        description,
+        status: 'pending',
+        contentHidden: false
+      });
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "content_reported",
+        resource: contentType,
+        resourceId: contentId,
+        details: { reason, reportId: report.id }
+      });
+      
+      res.json(report);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/moderation/reports", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = (profile as any)?.role || 'user';
+      
+      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+        return res.status(403).json({ error: "Moderator privileges required" });
+      }
+      
+      const status = req.query.status as string;
+      const reports = await storage.getModerationReports(status);
+      res.json(reports);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/moderation/hide", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = (profile as any)?.role || 'user';
+      
+      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+        return res.status(403).json({ error: "Moderator privileges required" });
+      }
+      
+      const { contentType, contentId, reportId } = req.body;
+      await storage.hideContent(contentType, contentId, reportId, req.user!.id);
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "content_hidden",
+        resource: contentType,
+        resourceId: contentId,
+        details: { reportId }
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/moderation/unhide", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = (profile as any)?.role || 'user';
+      
+      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+        return res.status(403).json({ error: "Moderator privileges required" });
+      }
+      
+      const { contentType, contentId } = req.body;
+      await storage.unhideContent(contentType, contentId);
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "content_unhidden",
+        resource: contentType,
+        resourceId: contentId,
+        details: {}
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/moderation/dismiss", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = (profile as any)?.role || 'user';
+      
+      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+        return res.status(403).json({ error: "Moderator privileges required" });
+      }
+      
+      const { reportId } = req.body;
+      await storage.updateModerationReport(reportId, {
+        status: 'dismissed',
+        reviewedBy: req.user!.id,
+        reviewedAt: new Date()
+      });
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
     }
   });
 

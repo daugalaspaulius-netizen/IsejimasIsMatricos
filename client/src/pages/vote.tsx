@@ -26,6 +26,7 @@ import {
   Plus,
   X
 } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
 
 interface Ballot {
   id: string;
@@ -419,9 +420,12 @@ export default function Vote() {
                     <Card key={ballot.id} className="glass-card bg-card/50 backdrop-blur-sm border border-border/50" data-testid={`card-ballot-${ballot.id}`}>
                       <CardContent className="p-6 space-y-4">
                         <div className="space-y-2">
-                          <h3 className="text-xl font-semibold" data-testid={`text-ballot-title-${ballot.id}`}>
-                            {ballot.title}
-                          </h3>
+                          <div className="flex items-start justify-between">
+                            <h3 className="text-xl font-semibold flex-1" data-testid={`text-ballot-title-${ballot.id}`}>
+                              {ballot.title}
+                            </h3>
+                            <ReportDialog contentType="ballot" contentId={ballot.id} />
+                          </div>
                           <p className="text-muted-foreground">
                             {ballot.description}
                           </p>

@@ -3,11 +3,12 @@ import { Pool } from "pg";
 import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
 import { 
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
-  subscriptions, auditLogs,
+  subscriptions, auditLogs, moderationReports,
   type User, type Profile, type InsertUser, type InsertProfile, 
   type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
   type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
-  type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger
+  type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger,
+  type InsertModerationReport, type ModerationReport
 } from "@shared/schema";
 
 // Use Replit database if DATABASE_URL is not properly set
@@ -73,6 +74,15 @@ export interface IStorage {
   // Referrals
   processReferral(referralCode: string, referredUserId: string): Promise<void>;
   getReferrals(limit?: number): Promise<any[]>;
+  
+  // Moderation
+  createModerationReport(report: InsertModerationReport): Promise<ModerationReport>;
+  getModerationReports(status?: string): Promise<any[]>;
+  updateModerationReport(id: string, updates: Partial<ModerationReport>): Promise<void>;
+  hideContent(contentType: string, contentId: string, reportId: string, userId: string): Promise<void>;
+  unhideContent(contentType: string, contentId: string): Promise<void>;
+  isContentHidden(contentType: string, contentId: string): Promise<boolean>;
+  getReportCountForUser(userId: string, hoursAgo: number): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -326,6 +336,72 @@ export class DatabaseStorage implements IStorage {
       [limit]
     );
     return result.rows;
+  }
+
+  async createModerationReport(report: InsertModerationReport): Promise<ModerationReport> {
+    const result = await db.insert(moderationReports).values(report).returning();
+    return result[0];
+  }
+
+  async getModerationReports(status?: string): Promise<any[]> {
+    const query = status
+      ? `SELECT mr.*, u.username as reporter_username, r.username as reviewer_username
+         FROM moderation_reports mr
+         LEFT JOIN users u ON mr.reporter_id = u.id
+         LEFT JOIN users r ON mr.reviewed_by = r.id
+         WHERE mr.status = $1
+         ORDER BY mr.created_at DESC`
+      : `SELECT mr.*, u.username as reporter_username, r.username as reviewer_username
+         FROM moderation_reports mr
+         LEFT JOIN users u ON mr.reporter_id = u.id
+         LEFT JOIN users r ON mr.reviewed_by = r.id
+         ORDER BY mr.created_at DESC`;
+
+    const result = status
+      ? await pool.query(query, [status])
+      : await pool.query(query);
+    
+    return result.rows;
+  }
+
+  async updateModerationReport(id: string, updates: Partial<ModerationReport>): Promise<void> {
+    await db
+      .update(moderationReports)
+      .set(updates)
+      .where(eq(moderationReports.id, id));
+  }
+
+  async hideContent(contentType: string, contentId: string, reportId: string, userId: string): Promise<void> {
+    await pool.query('SELECT hide_content($1, $2)', [contentType, contentId]);
+    
+    await this.updateModerationReport(reportId, {
+      status: 'reviewed',
+      reviewedBy: userId,
+      reviewedAt: new Date(),
+      contentHidden: true
+    });
+  }
+
+  async unhideContent(contentType: string, contentId: string): Promise<void> {
+    await pool.query('SELECT unhide_content($1, $2)', [contentType, contentId]);
+  }
+
+  async isContentHidden(contentType: string, contentId: string): Promise<boolean> {
+    const result = await pool.query(
+      'SELECT EXISTS(SELECT 1 FROM hidden_content WHERE content_type = $1 AND content_id = $2) as is_hidden',
+      [contentType, contentId]
+    );
+    return result.rows[0]?.is_hidden || false;
+  }
+
+  async getReportCountForUser(userId: string, hoursAgo: number): Promise<number> {
+    const result = await pool.query(
+      `SELECT COUNT(*) as count FROM moderation_reports 
+       WHERE reporter_id = $1 
+       AND created_at > NOW() - INTERVAL '${hoursAgo} hours'`,
+      [userId]
+    );
+    return parseInt(result.rows[0]?.count || '0');
   }
 }
 

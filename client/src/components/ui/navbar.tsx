@@ -2,12 +2,15 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "./button";
 import { useAuth } from "@/lib/auth";
-import { Menu, X, Unlock, Coins, Trophy } from "lucide-react";
+import { Menu, X, Unlock, Coins, Trophy, Shield } from "lucide-react";
 
 export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [location] = useLocation();
   const { user, profile, logout } = useAuth();
+  
+  const userRole = (profile as any)?.role || 'user';
+  const isModerator = ['moderator', 'admin'].includes(userRole) || profile?.isEmployee;
 
   const navigation = [
     { name: "Home", href: "/" },
@@ -15,6 +18,10 @@ export function Navbar() {
     { name: "Vote", href: "/vote" },
     { name: "Treasury", href: "/treasury" },
   ];
+  
+  if (isModerator) {
+    navigation.push({ name: "Moderation", href: "/moderation" });
+  }
 
   if (!user) {
     return (
