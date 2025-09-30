@@ -11,7 +11,15 @@ import { hashPassword, verifyPassword, generateToken, requireAuth, type AuthRequ
 const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
   ? `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`
   : process.env.DATABASE_URL;
-const pool = new Pool({ connectionString: databaseUrl });
+
+// Configure Pool with SSL for external databases
+const pool = new Pool({ 
+  connectionString: databaseUrl,
+  // Always use SSL with rejectUnauthorized: false to handle self-signed certs
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -549,6 +557,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message, stack: error.stack });
+    }
+  });
+
+  // Debug endpoint for database URL (masked)
+  app.get("/api/_debug/dburl", async (req, res) => {
+    try {
+      const maskedUrl = databaseUrl ? 
+        databaseUrl.replace(/\/\/[^@]+@/, '//***:***@').substring(0, 100) : 
+        'NOT SET';
+      const sslConfig = (databaseUrl?.includes('sslmode=require') || databaseUrl?.includes(':6543') || databaseUrl?.includes('supabase.co'));
+      res.json({ 
+        success: true, 
+        maskedUrl,
+        hasSSL: sslConfig,
+        port6543: databaseUrl?.includes(':6543'),
+        supabase: databaseUrl?.includes('supabase.co'),
+        sslmode: databaseUrl?.includes('sslmode=require')
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 
