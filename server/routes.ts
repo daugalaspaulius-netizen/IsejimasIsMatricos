@@ -15,8 +15,8 @@ const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
 // Configure Pool - conditionally enable SSL based on connection string
 const poolConfig: any = { connectionString: databaseUrl };
 
-// Only enable SSL if sslmode=require is in the connection string
-if (databaseUrl?.includes('sslmode=require')) {
+// Enable SSL if sslmode=require OR if it's a Supabase database (supabase.com)
+if (databaseUrl?.includes('sslmode=require') || databaseUrl?.includes('supabase.com')) {
   poolConfig.ssl = { rejectUnauthorized: false };
 }
 
