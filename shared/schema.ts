@@ -21,6 +21,7 @@ export const profiles = pgTable("profiles", {
   totalPoints: integer("total_points").default(0).notNull(),
   currentLevel: integer("current_level").default(1).notNull(),
   isEmployee: boolean("is_employee").default(false).notNull(),
+  referralCode: text("referral_code").unique(),
   subscriptionStatus: text("subscription_status").default("inactive"),
   subscriptionAmount: decimal("subscription_amount", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -91,6 +92,16 @@ export const auditLogs = pgTable("audit_logs", {
   details: jsonb("details"),
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const referrals = pgTable("referrals", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  referrerId: uuid("referrer_id").references(() => users.id).notNull(),
+  referredId: uuid("referred_id").references(() => users.id).notNull(),
+  referralCode: text("referral_code").notNull(),
+  pointsAwarded: integer("points_awarded").default(0).notNull(),
+  status: text("status").default("pending").notNull(), // 'pending', 'completed', 'invalid'
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
