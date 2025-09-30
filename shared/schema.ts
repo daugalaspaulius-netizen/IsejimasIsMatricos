@@ -21,7 +21,7 @@ export const profiles = pgTable("profiles", {
   totalPoints: integer("total_points").default(0).notNull(),
   currentLevel: integer("current_level").default(1).notNull(),
   isEmployee: boolean("is_employee").default(false).notNull(),
-  referralCode: text("referral_code").unique(),
+  // referralCode: text("referral_code").unique(), // Column doesn't exist in DB - will generate on-the-fly
   subscriptionStatus: text("subscription_status").default("inactive"),
   subscriptionAmount: decimal("subscription_amount", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),

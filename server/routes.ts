@@ -1,10 +1,17 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import Stripe from "stripe";
+import { Pool } from "pg";
 import { storage } from "./storage";
 import { insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema } from "@shared/schema";
 import { z } from "zod";
 import { hashPassword, verifyPassword, generateToken, requireAuth, type AuthRequest } from "./auth";
+
+// Create pool for raw SQL queries
+const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
+  ? `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`
+  : process.env.DATABASE_URL;
+const pool = new Pool({ connectionString: databaseUrl });
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -81,7 +88,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!profile) {
         return res.status(404).json({ error: "Profile not found" });
       }
-      res.json(profile);
+      
+      // Generate referral code on-the-fly since it doesn't exist in DB
+      // Use first 8 characters of user_id as referral code
+      const referralCode = (profile as any).userId?.substring(0, 8) || profile.id.substring(0, 8);
+      
+      // Add role field based on is_employee flag (since role column doesn't exist)
+      const role = profile.isEmployee ? 'admin' : 'user';
+      
+      res.json({ ...profile, referralCode, role });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -491,6 +506,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(referrals);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Schema introspection endpoint (temporary for testing)
+  app.get("/api/_introspect/profiles", async (req, res) => {
+    try {
+      // Query actual column names from information_schema
+      const columnsResult = await pool.query(`
+        SELECT column_name, data_type, is_nullable
+        FROM information_schema.columns 
+        WHERE table_schema='public' AND table_name='profiles'
+        ORDER BY ordinal_position
+      `);
+      
+      // Try to get a sample profile
+      let sampleProfile = null;
+      try {
+        const profileResult = await pool.query(`SELECT * FROM profiles LIMIT 1`);
+        sampleProfile = profileResult.rows[0] || null;
+      } catch (e: any) {
+        sampleProfile = { error: e.message };
+      }
+      
+      res.json({ 
+        success: true, 
+        columns: columnsResult.rows,
+        sampleProfile
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message, stack: error.stack });
     }
   });
 
