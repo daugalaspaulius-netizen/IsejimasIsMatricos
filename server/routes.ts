@@ -12,14 +12,15 @@ const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
   ? `postgresql://${process.env.PGUSER}:${process.env.PGPASSWORD}@${process.env.PGHOST}:${process.env.PGPORT}/${process.env.PGDATABASE}`
   : process.env.DATABASE_URL;
 
-// Configure Pool with SSL for external databases
-const pool = new Pool({ 
-  connectionString: databaseUrl,
-  // Always use SSL with rejectUnauthorized: false to handle self-signed certs
-  ssl: {
-    rejectUnauthorized: false
-  }
-});
+// Configure Pool - conditionally enable SSL based on connection string
+const poolConfig: any = { connectionString: databaseUrl };
+
+// Only enable SSL if sslmode=require is in the connection string
+if (databaseUrl?.includes('sslmode=require')) {
+  poolConfig.ssl = { rejectUnauthorized: false };
+}
+
+const pool = new Pool(poolConfig);
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');

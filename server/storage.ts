@@ -20,14 +20,15 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL or PG* environment variables are required");
 }
 
-// Configure Pool with SSL for external databases
-const pool = new Pool({ 
-  connectionString: databaseUrl,
-  // Always use SSL with rejectUnauthorized: false to handle self-signed certs
-  ssl: {
-    rejectUnauthorized: false
-  }
-});
+// Configure Pool - conditionally enable SSL based on connection string
+const poolConfig: any = { connectionString: databaseUrl };
+
+// Only enable SSL if sslmode=require is in the connection string
+if (databaseUrl.includes('sslmode=require')) {
+  poolConfig.ssl = { rejectUnauthorized: false };
+}
+
+const pool = new Pool(poolConfig);
 const db = drizzle(pool);
 
 export interface IStorage {
