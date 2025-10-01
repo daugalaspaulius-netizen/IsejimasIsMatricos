@@ -9,6 +9,8 @@ import { Navbar } from "@/components/ui/navbar";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Auth from "@/pages/auth";
+import ForgotPassword from "@/pages/auth/forgot";
+import ResetPassword from "@/pages/auth/reset";
 import IntroModule from "@/pages/module/intro";
 import Vote from "@/pages/vote";
 import Treasury from "@/pages/treasury";
@@ -23,6 +25,8 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/auth" component={Auth} />
+      <Route path="/auth/forgot" component={ForgotPassword} />
+      <Route path="/auth/reset" component={ResetPassword} />
       <Route path="/module/intro" component={IntroModule} />
       <Route path="/vote" component={Vote} />
       <Route path="/treasury" component={Treasury} />
