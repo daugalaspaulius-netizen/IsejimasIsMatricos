@@ -122,18 +122,31 @@ export class DatabaseStorage implements IStorage {
         id,
         user_id as "userId",
         display_name as "displayName",
-        COALESCE(points, 0) as points,
-        COALESCE(level, 1) as level,
-        subscription_active as "subscriptionActive",
-        subscription_plan as "subscriptionPlan",
-        referral_code as "referralCode",
-        role
-      FROM profiles 
+        COALESCE(total_points, 0) as points,
+        COALESCE(current_level, 1) as level,
+        role,
+        referral_code as "referralCode"
+      FROM app_profiles 
       WHERE user_id = $1
       LIMIT 1`,
       [userId]
     );
-    return result.rows[0];
+    
+    const row = result.rows[0];
+    if (!row) return undefined;
+    
+    // Normalize response with null-safe mapping and type conversion
+    return {
+      id: row.id,
+      userId: row.userId,
+      displayName: row.displayName,
+      points: parseInt(row.points) || 0,
+      level: parseInt(row.level) || 1,
+      role: row.role ?? 'user',
+      referralCode: row.referralCode,
+      subscriptionActive: null,
+      subscriptionPlan: null
+    } as Profile;
   }
 
   async createProfile(profile: InsertProfile): Promise<Profile> {
