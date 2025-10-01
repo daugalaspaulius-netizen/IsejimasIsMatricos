@@ -3,7 +3,11 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { Pool } from "pg";
 import { storage } from "./storage";
-import { insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema } from "@shared/schema";
+import { 
+  insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema,
+  insertMissionSchema, insertMissionBookingSchema, insertMissionSubmissionSchema,
+  insertForumThreadSchema, insertForumPostSchema, insertNotificationSchema
+} from "@shared/schema";
 import { z } from "zod";
 import { hashPassword, verifyPassword, generateToken, requireAuth, type AuthRequest } from "./auth";
 
@@ -252,9 +256,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const { option, isSecret = false } = req.body;
       
-      // Check if user has active subscription
+      // Check voting gate: level >= 5 && subscription_active
       const profile = await storage.getProfile(req.user!.id);
-      if (!profile || !profile.subscriptionActive) {
+      const userLevel = profile?.level || 1;
+      const hasSubscription = profile?.subscriptionActive || false;
+      
+      if (userLevel < 5) {
+        return res.status(403).json({ error: "Level 5 required to vote" });
+      }
+      
+      if (!hasSubscription) {
         return res.status(403).json({ error: "Active subscription required to vote" });
       }
       
@@ -271,7 +282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         const newSecretVotes = stats.secretVotes + 1;
         const newTotalVotes = stats.totalVotes + 1;
-        const secretLimit = ballot?.secretVoteLimit || 20;
+        const secretLimit = ballot?.secretCapPct || 20;
         
         // If limit is 0, no secret votes allowed
         if (secretLimit === 0) {
@@ -858,6 +869,318 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(result);
     } catch (error: any) {
       res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Missions routes
+  app.get("/api/missions", async (req, res) => {
+    try {
+      const status = req.query.status as string;
+      const missions = await storage.getMissions(status);
+      res.json(missions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/missions", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = profile?.role || 'user';
+      
+      // Admin-2: Only admin can create missions
+      if (userRole !== 'admin') {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      // Validate mission data
+      const missionData = insertMissionSchema.parse({
+        ...req.body,
+        createdBy: req.user!.id
+      });
+      
+      // Enforce per-mission cap of 100 points
+      if (missionData.pointsReward > 100) {
+        return res.status(400).json({ error: "Mission reward cannot exceed 100 points" });
+      }
+      
+      const mission = await storage.createMission(missionData);
+      
+      await storage.createAuditLog({
+        userId: req.user!.id,
+        action: "mission_created",
+        resource: "mission",
+        resourceId: mission.id,
+        details: { title: mission.title, pointsReward: mission.pointsReward }
+      });
+      
+      res.json(mission);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/missions/:id/book", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const missionId = req.params.id;
+      const mission = await storage.getMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ error: "Mission not found" });
+      }
+      
+      if (mission.status !== 'active') {
+        return res.status(400).json({ error: "Mission is not active" });
+      }
+      
+      // Check if mission has reached maxBookings
+      const currentBookings = await storage.getMissionBookings(missionId);
+      if (mission.maxBookings && currentBookings.length >= mission.maxBookings) {
+        return res.status(400).json({ error: "Mission has reached maximum bookings" });
+      }
+      
+      // Check if user has already booked this mission
+      const existingBooking = currentBookings.find(b => b.userId === req.user!.id);
+      if (existingBooking) {
+        return res.status(409).json({ error: "You have already booked this mission" });
+      }
+      
+      const booking = await storage.bookMission({
+        missionId,
+        userId: req.user!.id,
+        status: 'booked'
+      });
+      
+      res.json(booking);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/missions/:id/submit", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { bookingId, evidence } = req.body;
+      
+      if (!evidence || !bookingId) {
+        return res.status(400).json({ error: "Evidence and bookingId required" });
+      }
+      
+      const booking = await storage.getMissionBooking(bookingId);
+      if (!booking || booking.userId !== req.user!.id) {
+        return res.status(403).json({ error: "Invalid booking" });
+      }
+      
+      if (booking.status !== 'booked') {
+        return res.status(400).json({ error: "Booking already submitted" });
+      }
+      
+      const submission = await storage.submitMission({
+        bookingId,
+        evidence
+      });
+      
+      res.json(submission);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/missions/my-bookings", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const bookings = await storage.getUserMissionBookings(req.user!.id);
+      res.json(bookings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/missions/pending-submissions", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = profile?.role || 'user';
+      
+      // Admin-2: Only admin can review submissions
+      if (userRole !== 'admin') {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      const submissions = await storage.getPendingMissionSubmissions();
+      res.json(submissions);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/missions/:id/review", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = profile?.role || 'user';
+      
+      // Admin-2: Only admin can review missions
+      if (userRole !== 'admin') {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      const { bookingId, approved, reviewNotes } = req.body;
+      
+      if (!bookingId || approved === undefined) {
+        return res.status(400).json({ error: "bookingId and approved status required" });
+      }
+      
+      await storage.reviewMissionSubmission(bookingId, approved, req.user!.id, reviewNotes);
+      
+      // Send notification to user
+      const booking = await storage.getMissionBooking(bookingId);
+      if (booking) {
+        await storage.createNotification({
+          userId: booking.userId,
+          type: 'mission_reviewed',
+          title: approved ? 'Misija patvirtinta!' : 'Misija atmesta',
+          body: approved 
+            ? 'Jūsų misija buvo patvirtinta ir taškai įskaityti.'
+            : `Jūsų misija buvo atmesta. ${reviewNotes || ''}`,
+          metadata: { bookingId, approved }
+        });
+      }
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Forum routes
+  app.get("/api/forum/threads", async (req, res) => {
+    try {
+      const category = req.query.category as string;
+      const threads = await storage.getForumThreads(category);
+      res.json(threads);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/forum/threads/:id", async (req, res) => {
+    try {
+      const thread = await storage.getForumThread(req.params.id);
+      if (!thread) {
+        return res.status(404).json({ error: "Thread not found" });
+      }
+      res.json(thread);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/forum/threads", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userLevel = profile?.level || 1;
+      
+      // L4+ can create threads
+      if (userLevel < 4) {
+        return res.status(403).json({ error: "Level 4 required to create threads" });
+      }
+      
+      const threadData = insertForumThreadSchema.parse({
+        ...req.body,
+        authorId: req.user!.id
+      });
+      
+      const thread = await storage.createForumThread(threadData);
+      res.json(thread);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/forum/threads/:id/posts", async (req, res) => {
+    try {
+      const posts = await storage.getForumPosts(req.params.id);
+      res.json(posts);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/forum/posts", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userLevel = profile?.level || 1;
+      
+      // L2+ can comment
+      if (userLevel < 2) {
+        return res.status(403).json({ error: "Level 2 required to comment" });
+      }
+      
+      const postData = insertForumPostSchema.parse({
+        ...req.body,
+        authorId: req.user!.id
+      });
+      
+      const post = await storage.createForumPost(postData);
+      res.json(post);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/ballots/:id/discussion", async (req, res) => {
+    try {
+      const ballotId = req.params.id;
+      let thread = await storage.getBallotDiscussionThread(ballotId);
+      
+      // Auto-create discussion thread if it doesn't exist
+      if (!thread) {
+        const ballot = await storage.getBallot(ballotId);
+        if (ballot) {
+          thread = await storage.createForumThread({
+            title: `Diskusija: ${(ballot as any).title}`,
+            body: 'Diskusijos tema šiam balsavimui',
+            authorId: ballot.createdBy,
+            category: 'vote_discussion',
+            ballotId: ballot.id
+          });
+          
+          // Update ballot with discussion thread ID
+          await storage.updateBallot(ballotId, {
+            discussionThreadId: thread.id
+          });
+        }
+      }
+      
+      res.json(thread);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Notifications routes
+  app.get("/api/notifications", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const unreadOnly = req.query.unreadOnly === 'true';
+      const notifications = await storage.getUserNotifications(req.user!.id, unreadOnly);
+      res.json(notifications);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.markNotificationAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      await storage.markAllNotificationsAsRead(req.user!.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 

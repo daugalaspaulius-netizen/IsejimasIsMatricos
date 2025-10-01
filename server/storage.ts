@@ -107,6 +107,7 @@ export interface IStorage {
   updateMission(id: string, updates: Partial<Mission>): Promise<Mission>;
   bookMission(booking: InsertMissionBooking): Promise<MissionBooking>;
   getMissionBooking(bookingId: string): Promise<MissionBooking | undefined>;
+  getMissionBookings(missionId: string): Promise<MissionBooking[]>;
   getUserMissionBookings(userId: string): Promise<any[]>;
   submitMission(submission: InsertMissionSubmission): Promise<MissionSubmission>;
   getMissionSubmission(bookingId: string): Promise<MissionSubmission | undefined>;
@@ -156,15 +157,27 @@ export class DatabaseStorage implements IStorage {
   async getProfile(userId: string): Promise<Profile | undefined> {
     const result = await pool.query(
       `SELECT 
-        id,
-        user_id as "userId",
-        display_name as "displayName",
-        COALESCE(total_points, 0) as points,
-        COALESCE(current_level, 1) as level,
-        role,
-        referral_code as "referralCode"
-      FROM app_profiles 
-      WHERE user_id = $1
+        p.id,
+        p.user_id as "userId",
+        p.display_name as "displayName",
+        COALESCE(p.total_points, 0) as points,
+        COALESCE(p.current_level, 1) as level,
+        p.role,
+        p.referral_code as "referralCode",
+        CASE 
+          WHEN s.active = true AND s.expires_at > NOW() THEN true
+          ELSE false
+        END as "subscriptionActive",
+        s.plan_eur::text as "subscriptionPlan"
+      FROM app_profiles p
+      LEFT JOIN LATERAL (
+        SELECT active, expires_at, plan_eur
+        FROM subscriptions
+        WHERE user_id = p.user_id
+        ORDER BY expires_at DESC
+        LIMIT 1
+      ) s ON true
+      WHERE p.user_id = $1
       LIMIT 1`,
       [userId]
     );
@@ -181,8 +194,8 @@ export class DatabaseStorage implements IStorage {
       level: parseInt(row.level) || 1,
       role: row.role ?? 'user',
       referralCode: row.referralCode,
-      subscriptionActive: null,
-      subscriptionPlan: null
+      subscriptionActive: row.subscriptionActive || false,
+      subscriptionPlan: row.subscriptionPlan ? parseInt(row.subscriptionPlan) : null
     } as Profile;
   }
 
@@ -283,7 +296,7 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .select({ count: count() })
       .from(ballotVotes)
-      .where(and(eq(ballotVotes.ballotId, ballotId), eq(ballotVotes.userId, userId)));
+      .where(and(eq(ballotVotes.ballotId, ballotId), eq(ballotVotes.voterId, userId)));
     return result[0].count > 0;
   }
 
@@ -651,6 +664,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(missionBookings.id, bookingId))
       .limit(1);
     return result[0];
+  }
+
+  async getMissionBookings(missionId: string): Promise<MissionBooking[]> {
+    const result = await db
+      .select()
+      .from(missionBookings)
+      .where(eq(missionBookings.missionId, missionId));
+    return result;
   }
 
   async getUserMissionBookings(userId: string): Promise<any[]> {

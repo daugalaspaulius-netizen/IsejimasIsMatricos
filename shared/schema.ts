@@ -48,15 +48,15 @@ export const ballots = pgTable("ballots", {
   quorumPct: integer("quorum_pct").notNull(),
   secretCapPct: integer("secret_cap_pct").notNull(),
   createdBy: uuid("created_by").references(() => users.id).notNull(),
-  discussionThreadId: uuid("discussion_thread_id"),
+  discussionThreadId: uuid("discussion_thread_id").references(() => forumThreads.id),
 });
 
 export const ballotVotes = pgTable("ballot_votes", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   ballotId: uuid("ballot_id").references(() => ballots.id).notNull(),
-  userId: uuid("user_id").references(() => users.id).notNull(),
-  option: text("option").notNull(),
-  isSecret: boolean("is_secret").default(false).notNull(),
+  voterId: uuid("voter_id").references(() => users.id).notNull(),
+  choice: text("choice").notNull(),
+  visibility: text("visibility").notNull(), // 'public' or 'secret'
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -73,13 +73,11 @@ export const treasuryTransactions = pgTable("treasury_transactions", {
 export const subscriptions = pgTable("subscriptions", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: uuid("user_id").references(() => users.id).notNull(),
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  status: text("status").notNull(), // 'active', 'cancelled', 'past_due'
-  stripeSubscriptionId: text("stripe_subscription_id"),
-  currentPeriodStart: timestamp("current_period_start"),
-  currentPeriodEnd: timestamp("current_period_end"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  planEur: integer("plan_eur").notNull(),
+  startedAt: timestamp("started_at").defaultNow(),
+  expiresAt: timestamp("expires_at"),
+  active: boolean("active").default(true).notNull(),
+  provider: text("provider"),
 });
 
 export const auditLogs = pgTable("audit_logs", {
@@ -211,7 +209,7 @@ export const insertProposalSchema = createInsertSchema(proposals).omit({ id: tru
 export const insertBallotSchema = createInsertSchema(ballots).omit({ id: true });
 export const insertBallotVoteSchema = createInsertSchema(ballotVotes).omit({ id: true, createdAt: true });
 export const insertTreasuryTransactionSchema = createInsertSchema(treasuryTransactions).omit({ id: true, createdAt: true });
-export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, startedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
 export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ 
   id: true, 
