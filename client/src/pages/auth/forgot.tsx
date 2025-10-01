@@ -19,7 +19,7 @@ export default function ForgotPassword() {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/reset`
+        redirectTo: 'https://f100aa8d-7aec-4557-9a00-8161f4ce7a8d-00-11t1zeh1y4zct.riker.replit.dev/auth/reset'
       });
 
       if (error) {
