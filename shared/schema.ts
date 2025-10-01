@@ -54,13 +54,12 @@ export const ballotVotes = pgTable("ballot_votes", {
 
 export const treasuryTransactions = pgTable("treasury_transactions", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  type: text("type").notNull(), // 'income', 'expense'
-  category: text("category").notNull(), // 'subscription', 'platform', 'content', 'communication', 'employees'
-  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-  description: text("description").notNull(),
-  metadata: jsonb("metadata"),
-  approvedBy: uuid("approved_by").references(() => users.id),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  kind: text("kind").notNull(), // 'income', 'expense'
+  bucket: text("bucket"), // 'subscription', 'platform', 'content', 'communication', 'employees'
+  amountCents: integer("amount_cents").notNull(),
+  description: text("description"),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const subscriptions = pgTable("subscriptions", {

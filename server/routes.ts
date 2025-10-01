@@ -200,8 +200,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const profile = await storage.getProfile(req.user!.id);
       
-      // Check if user is admin (using isEmployee)
-      if (!profile?.isEmployee) {
+      // Check if user is admin
+      if (profile?.role !== 'admin') {
         return res.status(403).json({ error: "Admin privileges required" });
       }
       
@@ -226,8 +226,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const profile = await storage.getProfile(req.user!.id);
       
-      // Check if user is admin (using isEmployee)
-      if (!profile?.isEmployee) {
+      // Check if user is admin
+      if (profile?.role !== 'admin') {
         return res.status(403).json({ error: "Admin privileges required" });
       }
       
@@ -386,7 +386,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const transactionData = insertTreasuryTransactionSchema.parse({
         ...req.body,
-        approvedBy: req.user!.id
+        createdBy: req.user!.id
       });
       
       const transaction = await storage.createTreasuryTransaction(transactionData);
@@ -396,7 +396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         action: "treasury_transaction",
         resource: "treasury",
         resourceId: transaction.id,
-        details: { type: transaction.type, amount: transaction.amount, category: transaction.category }
+        details: { kind: transaction.kind, amountCents: transaction.amountCents, bucket: transaction.bucket }
       });
       
       res.json(transaction);
@@ -499,7 +499,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const profile = await storage.getProfile(req.user!.id);
       
-      if (!profile?.isEmployee) {
+      if (profile?.role !== 'admin') {
         return res.status(403).json({ error: "Admin privileges required" });
       }
       
@@ -693,7 +693,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const profile = await storage.getProfile(req.user!.id);
       const userRole = (profile as any)?.role || 'user';
       
-      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+      if (!['moderator', 'admin'].includes(userRole)) {
         return res.status(403).json({ error: "Moderator privileges required" });
       }
       
@@ -710,7 +710,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const profile = await storage.getProfile(req.user!.id);
       const userRole = (profile as any)?.role || 'user';
       
-      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+      if (!['moderator', 'admin'].includes(userRole)) {
         return res.status(403).json({ error: "Moderator privileges required" });
       }
       
@@ -736,7 +736,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const profile = await storage.getProfile(req.user!.id);
       const userRole = (profile as any)?.role || 'user';
       
-      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+      if (!['moderator', 'admin'].includes(userRole)) {
         return res.status(403).json({ error: "Moderator privileges required" });
       }
       
@@ -762,15 +762,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const profile = await storage.getProfile(req.user!.id);
       const userRole = (profile as any)?.role || 'user';
       
-      if (!['moderator', 'admin'].includes(userRole) && !profile?.isEmployee) {
+      if (!['moderator', 'admin'].includes(userRole)) {
         return res.status(403).json({ error: "Moderator privileges required" });
       }
       
       const { reportId } = req.body;
       await storage.updateModerationReport(reportId, {
         status: 'dismissed',
-        reviewedBy: req.user!.id,
-        reviewedAt: new Date()
+        resolvedBy: req.user!.id,
+        resolvedAt: new Date()
       });
       
       res.json({ success: true });

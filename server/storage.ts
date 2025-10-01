@@ -256,7 +256,7 @@ export class DatabaseStorage implements IStorage {
     const eligibleVotersResult = await db
       .select({ count: count() })
       .from(profiles)
-      .where(eq(profiles.subscriptionStatus, "active"));
+      .where(eq(profiles.subscriptionActive, true));
     
     const eligibleVoters = eligibleVotersResult[0].count;
     const participationPercentage = eligibleVoters > 0 ? (totalVotes / eligibleVoters) * 100 : 0;
@@ -288,14 +288,14 @@ export class DatabaseStorage implements IStorage {
   async getTreasuryBalance(): Promise<number> {
     const result = await db
       .select({
-        income: sum(sql`CASE WHEN type = 'income' THEN amount ELSE 0 END`),
-        expenses: sum(sql`CASE WHEN type = 'expense' THEN amount ELSE 0 END`),
+        income: sum(sql`CASE WHEN kind = 'income' THEN amount_cents ELSE 0 END`),
+        expenses: sum(sql`CASE WHEN kind = 'expense' THEN amount_cents ELSE 0 END`),
       })
       .from(treasuryTransactions);
     
     const income = Number(result[0].income) || 0;
     const expenses = Number(result[0].expenses) || 0;
-    return income - expenses;
+    return (income - expenses) / 100; // Convert cents to euros
   }
 
   async getMonthlyContributions(): Promise<number> {
@@ -304,17 +304,17 @@ export class DatabaseStorage implements IStorage {
     startOfMonth.setHours(0, 0, 0, 0);
 
     const result = await db
-      .select({ total: sum(treasuryTransactions.amount) })
+      .select({ total: sum(treasuryTransactions.amountCents) })
       .from(treasuryTransactions)
       .where(
         and(
-          eq(treasuryTransactions.type, "income"),
-          eq(treasuryTransactions.category, "subscription"),
+          eq(treasuryTransactions.kind, "income"),
+          eq(treasuryTransactions.bucket, "subscription"),
           sql`${treasuryTransactions.createdAt} >= ${startOfMonth}`
         )
       );
 
-    return Number(result[0].total) || 0;
+    return (Number(result[0].total) || 0) / 100; // Convert cents to euros
   }
 
   async getSubscription(userId: string): Promise<any> {
@@ -456,8 +456,8 @@ export class DatabaseStorage implements IStorage {
     
     await this.updateModerationReport(reportId, {
       status: 'reviewed',
-      reviewedBy: userId,
-      reviewedAt: new Date(),
+      resolvedBy: userId,
+      resolvedAt: new Date(),
       contentHidden: true
     });
   }
