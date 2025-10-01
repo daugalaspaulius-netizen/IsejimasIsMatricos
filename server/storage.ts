@@ -117,8 +117,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProfile(userId: string): Promise<Profile | undefined> {
-    const result = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
-    return result[0];
+    const result = await pool.query(
+      `SELECT 
+        id,
+        user_id as "userId",
+        display_name as "displayName",
+        COALESCE(points, 0) as points,
+        COALESCE(level, 1) as level,
+        subscription_active as "subscriptionActive",
+        subscription_plan as "subscriptionPlan",
+        referral_code as "referralCode",
+        role
+      FROM profiles 
+      WHERE user_id = $1
+      LIMIT 1`,
+      [userId]
+    );
+    return result.rows[0];
   }
 
   async createProfile(profile: InsertProfile): Promise<Profile> {
@@ -136,10 +151,10 @@ export class DatabaseStorage implements IStorage {
   async updateProfile(userId: string, updates: Partial<Profile>): Promise<Profile> {
     const result = await db
       .update(profiles)
-      .set({ ...updates, updatedAt: new Date() })
+      .set(updates)
       .where(eq(profiles.userId, userId))
       .returning();
-    return result[0];
+    return result[0] as any;
   }
 
   async addPoints(userId: string, points: number, action: string, description?: string): Promise<void> {

@@ -655,31 +655,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Moderation routes
   app.post("/api/moderation/report", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const { contentType, contentId, reason, description } = req.body;
+      const { targetType, targetId, reason, details } = req.body;
       
       // Rate limiting: max 5 reports per hour
       const recentReports = await storage.getReportCountForUser(req.user!.id, 1);
       if (recentReports >= 5) {
-        return res.status(429).json({ error: "Too many reports. Please try again later." });
+        return res.status(429).json({ error: "Rate limit exceeded" });
       }
       
       const report = await storage.createModerationReport({
         reporterId: req.user!.id,
-        contentType,
-        contentId,
+        targetType,
+        targetId,
         reason,
-        description,
-        status: 'pending',
+        details,
+        status: 'open',
         contentHidden: false
       });
       
-      await storage.createAuditLog({
-        userId: req.user!.id,
-        action: "content_reported",
-        resource: contentType,
-        resourceId: contentId,
-        details: { reason, reportId: report.id }
-      });
+      // TODO: Re-enable when audit_logs table exists
+      // await storage.createAuditLog({
+      //   userId: req.user!.id,
+      //   action: "content_reported",
+      //   resource: targetType,
+      //   resourceId: targetId,
+      //   details: { reason, reportId: report.id }
+      // });
       
       res.json(report);
     } catch (error: any) {

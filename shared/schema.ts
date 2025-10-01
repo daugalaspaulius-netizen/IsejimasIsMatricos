@@ -128,7 +128,12 @@ export const insertBallotVoteSchema = createInsertSchema(ballotVotes).omit({ id:
 export const insertTreasuryTransactionSchema = createInsertSchema(treasuryTransactions).omit({ id: true, createdAt: true });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
-export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ id: true });
+export const insertModerationReportSchema = createInsertSchema(moderationReports).omit({ 
+  id: true, 
+  createdAt: true,
+  contentType: true,  // Generated column
+  contentId: true     // Generated column
+});
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
