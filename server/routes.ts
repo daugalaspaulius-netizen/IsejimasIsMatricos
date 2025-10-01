@@ -303,9 +303,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const voteData = insertBallotVoteSchema.parse({
         ballotId: id,
-        userId: req.user!.id,
-        option,
-        isSecret
+        voterId: req.user!.id,
+        choice: option,
+        visibility: isSecret ? 'secret' : 'public'
       });
       
       await storage.vote(voteData);

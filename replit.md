@@ -12,6 +12,42 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Missions System + Dual Forums + Enhanced Voting Gate (October 1, 2025)
+- **Missions System Backend** - Implemented complete mission workflow:
+  - Database schema: missions, mission_bookings, mission_submissions tables
+  - Point caps enforced: ≤100 points per mission, ≤500 points per user per week
+  - Admin role serves as Admin-2 for mission creation and review
+  - Booking system with maxBookings validation and duplicate prevention
+  - Submission and review workflow with evidence tracking
+  - Weekly point cap enforcement in reviewMissionSubmission method
+- **Dual Forum System**:
+  - General forum (Level 4+ can create threads, Level 2+ can comment)
+  - Vote-specific discussion threads (automatically created with ballots)
+  - Forum threads and posts tables with pinning, locking, and hiding capabilities
+- **Enhanced Voting Gate**:
+  - Changed from level-only to level >= 5 AND active subscription
+  - Fixed subscriptionActive bug - getProfile now queries actual subscription status
+  - Used LATERAL join to pick most recent subscription deterministically
+- **Notification System**:
+  - In-app notifications for level-ups, voting enabled, mission reviews, subscription activation
+  - Notifications table with read/unread tracking
+- **Database Constraints Added**:
+  - Unique index on ballot_votes(ballot_id, voter_id) prevents double voting
+  - Unique index on mission_bookings(mission_id, user_id) prevents double booking
+  - Foreign key ballots.discussion_thread_id → forum_threads(id)
+- **Schema Alignment**:
+  - Aligned subscriptions schema (planEur, active, startedAt, expiresAt, provider)
+  - Aligned ballotVotes schema (voterId, choice, visibility)
+  - Updated storage queries to match corrected schema
+- **Translations Extended**:
+  - Added 60+ translation keys for missions, forums, and notifications
+  - Full EN/LT support for new features
+
+**Known Issues Requiring Further Work:**
+1. Ballot creation flow needs review - route constructs data with proposedBy/status but schema uses proposals table
+2. Profile source inconsistency - getProfile reads from app_profiles view while createProfile writes to profiles table
+3. Weekly 500-point cap enforcement needs end-to-end testing to verify proper rejection when limit exceeded
+
 ### Bilingual Language Switching (October 1, 2025)
 - Implemented comprehensive bilingual EN/LT translation system using centralized `client/src/lib/translations.ts`
 - Created React Context-based language management system:
