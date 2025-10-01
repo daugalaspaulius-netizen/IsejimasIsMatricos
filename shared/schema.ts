@@ -48,6 +48,7 @@ export const ballots = pgTable("ballots", {
   quorumPct: integer("quorum_pct").notNull(),
   secretCapPct: integer("secret_cap_pct").notNull(),
   createdBy: uuid("created_by").references(() => users.id).notNull(),
+  discussionThreadId: uuid("discussion_thread_id"),
 });
 
 export const ballotVotes = pgTable("ballot_votes", {
@@ -138,6 +139,70 @@ export const employeeKpis = pgTable("employee_kpis", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const missions = pgTable("missions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  pointsReward: integer("points_reward").notNull(),
+  maxBookings: integer("max_bookings"),
+  requiresEvidence: boolean("requires_evidence").default(true).notNull(),
+  status: text("status").notNull().default('active'), // 'active', 'paused', 'closed'
+  createdBy: uuid("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const missionBookings = pgTable("mission_bookings", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  missionId: uuid("mission_id").references(() => missions.id).notNull(),
+  userId: uuid("user_id").references(() => users.id).notNull(),
+  status: text("status").notNull().default('booked'), // 'booked', 'submitted', 'approved', 'rejected'
+  bookedAt: timestamp("booked_at").defaultNow().notNull(),
+});
+
+export const missionSubmissions = pgTable("mission_submissions", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  bookingId: uuid("booking_id").references(() => missionBookings.id).notNull(),
+  evidence: text("evidence").notNull(),
+  submittedAt: timestamp("submitted_at").defaultNow().notNull(),
+  reviewedBy: uuid("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+});
+
+export const forumThreads = pgTable("forum_threads", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  authorId: uuid("author_id").references(() => users.id).notNull(),
+  category: text("category").notNull(), // 'general', 'vote_discussion'
+  ballotId: uuid("ballot_id").references(() => ballots.id),
+  isPinned: boolean("is_pinned").default(false).notNull(),
+  isLocked: boolean("is_locked").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const forumPosts = pgTable("forum_posts", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: uuid("thread_id").references(() => forumThreads.id).notNull(),
+  authorId: uuid("author_id").references(() => users.id).notNull(),
+  body: text("body").notNull(),
+  isHidden: boolean("is_hidden").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").references(() => users.id).notNull(),
+  type: text("type").notNull(), // 'level_up', 'voting_enabled', 'mission_reviewed', 'subscription_active'
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  isRead: boolean("is_read").default(false).notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -155,6 +220,12 @@ export const insertModerationReportSchema = createInsertSchema(moderationReports
   contentId: true     // Generated column
 });
 export const insertEmployeeKpiSchema = createInsertSchema(employeeKpis).omit({ id: true, createdAt: true });
+export const insertMissionSchema = createInsertSchema(missions).omit({ id: true, createdAt: true });
+export const insertMissionBookingSchema = createInsertSchema(missionBookings).omit({ id: true, bookedAt: true });
+export const insertMissionSubmissionSchema = createInsertSchema(missionSubmissions).omit({ id: true, submittedAt: true });
+export const insertForumThreadSchema = createInsertSchema(forumThreads).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertForumPostSchema = createInsertSchema(forumPosts).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -179,3 +250,15 @@ export type InsertModerationReport = z.infer<typeof insertModerationReportSchema
 export type ModerationReport = typeof moderationReports.$inferSelect;
 export type InsertEmployeeKpi = z.infer<typeof insertEmployeeKpiSchema>;
 export type EmployeeKpi = typeof employeeKpis.$inferSelect;
+export type InsertMission = z.infer<typeof insertMissionSchema>;
+export type Mission = typeof missions.$inferSelect;
+export type InsertMissionBooking = z.infer<typeof insertMissionBookingSchema>;
+export type MissionBooking = typeof missionBookings.$inferSelect;
+export type InsertMissionSubmission = z.infer<typeof insertMissionSubmissionSchema>;
+export type MissionSubmission = typeof missionSubmissions.$inferSelect;
+export type InsertForumThread = z.infer<typeof insertForumThreadSchema>;
+export type ForumThread = typeof forumThreads.$inferSelect;
+export type InsertForumPost = z.infer<typeof insertForumPostSchema>;
+export type ForumPost = typeof forumPosts.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;

@@ -1,14 +1,18 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
+import { eq, desc, and, or, count, sum, sql, gte, lte } from "drizzle-orm";
 import { 
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
   subscriptions, auditLogs, moderationReports, referrals, employeeKpis,
+  missions, missionBookings, missionSubmissions, forumThreads, forumPosts, notifications,
   type User, type Profile, type InsertUser, type InsertProfile, 
   type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
   type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
   type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger,
-  type InsertModerationReport, type ModerationReport, type InsertEmployeeKpi, type EmployeeKpi
+  type InsertModerationReport, type ModerationReport, type InsertEmployeeKpi, type EmployeeKpi,
+  type Mission, type InsertMission, type MissionBooking, type InsertMissionBooking,
+  type MissionSubmission, type InsertMissionSubmission, type ForumThread, type InsertForumThread,
+  type ForumPost, type InsertForumPost, type Notification, type InsertNotification
 } from "@shared/schema";
 
 // Use Replit database if DATABASE_URL is not properly set
@@ -95,6 +99,35 @@ export interface IStorage {
   // Employee KPIs
   getEmployeeKpis(from: string, to: string): Promise<any[]>;
   upsertEmployeeKpi(kpi: Partial<InsertEmployeeKpi>): Promise<EmployeeKpi>;
+  
+  // Missions
+  getMissions(status?: string): Promise<Mission[]>;
+  getMission(id: string): Promise<Mission | undefined>;
+  createMission(mission: InsertMission): Promise<Mission>;
+  updateMission(id: string, updates: Partial<Mission>): Promise<Mission>;
+  bookMission(booking: InsertMissionBooking): Promise<MissionBooking>;
+  getMissionBooking(bookingId: string): Promise<MissionBooking | undefined>;
+  getUserMissionBookings(userId: string): Promise<any[]>;
+  submitMission(submission: InsertMissionSubmission): Promise<MissionSubmission>;
+  getMissionSubmission(bookingId: string): Promise<MissionSubmission | undefined>;
+  getPendingMissionSubmissions(): Promise<any[]>;
+  reviewMissionSubmission(bookingId: string, approved: boolean, reviewedBy: string, reviewNotes?: string): Promise<void>;
+  getUserWeeklyMissionPoints(userId: string): Promise<number>;
+  
+  // Forums
+  getForumThreads(category?: string): Promise<any[]>;
+  getForumThread(id: string): Promise<ForumThread | undefined>;
+  createForumThread(thread: InsertForumThread): Promise<ForumThread>;
+  updateForumThread(id: string, updates: Partial<ForumThread>): Promise<ForumThread>;
+  getForumPosts(threadId: string): Promise<any[]>;
+  createForumPost(post: InsertForumPost): Promise<ForumPost>;
+  getBallotDiscussionThread(ballotId: string): Promise<ForumThread | undefined>;
+  
+  // Notifications
+  getUserNotifications(userId: string, unreadOnly?: boolean): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationAsRead(id: string): Promise<void>;
+  markAllNotificationsAsRead(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -276,7 +309,7 @@ export class DatabaseStorage implements IStorage {
     
     const eligibleVoters = eligibleVotersResult[0].count;
     const participationPercentage = eligibleVoters > 0 ? (totalVotes / eligibleVoters) * 100 : 0;
-    const quorumMet = participationPercentage >= (ballot?.quorumRequired || 70);
+    const quorumMet = participationPercentage >= (ballot?.quorumPct || 70);
     
     const voteCounts = votes.reduce((acc, vote) => {
       if (!vote.isSecret) {
@@ -577,6 +610,315 @@ export class DatabaseStorage implements IStorage {
       );
       return result.rows[0];
     }
+  }
+
+  // Missions
+  async getMissions(status?: string): Promise<Mission[]> {
+    const query = status
+      ? db.select().from(missions).where(eq(missions.status, status)).orderBy(desc(missions.createdAt))
+      : db.select().from(missions).orderBy(desc(missions.createdAt));
+    return query;
+  }
+
+  async getMission(id: string): Promise<Mission | undefined> {
+    const result = await db.select().from(missions).where(eq(missions.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createMission(mission: InsertMission): Promise<Mission> {
+    const result = await db.insert(missions).values(mission).returning();
+    return result[0];
+  }
+
+  async updateMission(id: string, updates: Partial<Mission>): Promise<Mission> {
+    const result = await db
+      .update(missions)
+      .set(updates)
+      .where(eq(missions.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async bookMission(booking: InsertMissionBooking): Promise<MissionBooking> {
+    const result = await db.insert(missionBookings).values(booking).returning();
+    return result[0];
+  }
+
+  async getMissionBooking(bookingId: string): Promise<MissionBooking | undefined> {
+    const result = await db
+      .select()
+      .from(missionBookings)
+      .where(eq(missionBookings.id, bookingId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getUserMissionBookings(userId: string): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT mb.*, m.title, m.description, m.points_reward as "pointsReward",
+        ms.evidence, ms.review_notes as "reviewNotes", ms.submitted_at as "submittedAt"
+       FROM mission_bookings mb
+       INNER JOIN missions m ON mb.mission_id = m.id
+       LEFT JOIN mission_submissions ms ON ms.booking_id = mb.id
+       WHERE mb.user_id = $1
+       ORDER BY mb.booked_at DESC`,
+      [userId]
+    );
+    return result.rows;
+  }
+
+  async submitMission(submission: InsertMissionSubmission): Promise<MissionSubmission> {
+    await db.transaction(async (tx) => {
+      // Insert submission
+      await tx.insert(missionSubmissions).values(submission);
+      
+      // Update booking status
+      await tx
+        .update(missionBookings)
+        .set({ status: 'submitted' })
+        .where(eq(missionBookings.id, submission.bookingId));
+    });
+    
+    const result = await db
+      .select()
+      .from(missionSubmissions)
+      .where(eq(missionSubmissions.bookingId, submission.bookingId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getMissionSubmission(bookingId: string): Promise<MissionSubmission | undefined> {
+    const result = await db
+      .select()
+      .from(missionSubmissions)
+      .where(eq(missionSubmissions.bookingId, bookingId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getPendingMissionSubmissions(): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT ms.*, mb.user_id as "userId", mb.mission_id as "missionId",
+        m.title, m.description, m.points_reward as "pointsReward",
+        p.display_name as "userName", u.email as "userEmail"
+       FROM mission_submissions ms
+       INNER JOIN mission_bookings mb ON ms.booking_id = mb.id
+       INNER JOIN missions m ON mb.mission_id = m.id
+       INNER JOIN profiles p ON mb.user_id = p.user_id
+       INNER JOIN users u ON mb.user_id = u.id
+       WHERE mb.status = 'submitted'
+       ORDER BY ms.submitted_at ASC`
+    );
+    return result.rows;
+  }
+
+  async reviewMissionSubmission(bookingId: string, approved: boolean, reviewedBy: string, reviewNotes?: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      // Get booking and mission details
+      const booking = await tx
+        .select()
+        .from(missionBookings)
+        .where(eq(missionBookings.id, bookingId))
+        .limit(1);
+      
+      if (!booking || booking.length === 0) {
+        throw new Error('Booking not found');
+      }
+
+      const mission = await tx
+        .select()
+        .from(missions)
+        .where(eq(missions.id, booking[0].missionId))
+        .limit(1);
+
+      if (!mission || mission.length === 0) {
+        throw new Error('Mission not found');
+      }
+
+      // Update submission
+      await tx
+        .update(missionSubmissions)
+        .set({
+          reviewedBy,
+          reviewedAt: new Date(),
+          reviewNotes: reviewNotes || null,
+        })
+        .where(eq(missionSubmissions.bookingId, bookingId));
+
+      // Update booking status
+      await tx
+        .update(missionBookings)
+        .set({ status: approved ? 'approved' : 'rejected' })
+        .where(eq(missionBookings.id, bookingId));
+
+      if (approved) {
+        // Check per-mission cap
+        if (mission[0].pointsReward > 100) {
+          throw new Error('Mission reward exceeds 100 points cap');
+        }
+
+        // Check weekly user cap
+        const weeklyPoints = await this.getUserWeeklyMissionPoints(booking[0].userId);
+        if (weeklyPoints + mission[0].pointsReward > 500) {
+          throw new Error('User weekly mission points cap exceeded (500 points)');
+        }
+
+        // Award points using raw SQL with proper column names
+        await pool.query(
+          `INSERT INTO points_ledger (user_id, delta, reason_code, meta, created_at)
+           VALUES ($1, $2, 'mission_completed', $3, NOW())`,
+          [booking[0].userId, mission[0].pointsReward, JSON.stringify({ missionId: mission[0].id, bookingId })]
+        );
+
+        // Update profile points and level using raw SQL
+        await pool.query(
+          `UPDATE profiles 
+           SET points = COALESCE(points, 0) + $2,
+               level = GREATEST(1, FLOOR((COALESCE(points, 0) + $2) / 100) + 1)
+           WHERE user_id = $1`,
+          [booking[0].userId, mission[0].pointsReward]
+        );
+
+        // Log to audit logs
+        await pool.query(
+          `INSERT INTO audit_logs (user_id, action, resource, resource_id, details, created_at)
+           VALUES ($1, 'mission_approved', 'mission', $2, $3, NOW())`,
+          [reviewedBy, mission[0].id, JSON.stringify({ 
+            bookingId, 
+            userId: booking[0].userId, 
+            pointsAwarded: mission[0].pointsReward 
+          })]
+        );
+      }
+    });
+  }
+
+  async getUserWeeklyMissionPoints(userId: string): Promise<number> {
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+
+    const result = await pool.query(
+      `SELECT COALESCE(SUM(delta), 0) as total
+       FROM points_ledger
+       WHERE user_id = $1 
+       AND reason_code = 'mission_completed'
+       AND created_at >= $2`,
+      [userId, weekAgo]
+    );
+
+    return parseInt(result.rows[0]?.total || '0');
+  }
+
+  // Forums
+  async getForumThreads(category?: string): Promise<any[]> {
+    const query = category
+      ? `SELECT ft.*, p.display_name as "authorName", 
+          (SELECT COUNT(*) FROM forum_posts WHERE thread_id = ft.id) as "postCount"
+         FROM forum_threads ft
+         INNER JOIN profiles p ON ft.author_id = p.user_id
+         WHERE ft.category = $1
+         ORDER BY ft.is_pinned DESC, ft.updated_at DESC`
+      : `SELECT ft.*, p.display_name as "authorName",
+          (SELECT COUNT(*) FROM forum_posts WHERE thread_id = ft.id) as "postCount"
+         FROM forum_threads ft
+         INNER JOIN profiles p ON ft.author_id = p.user_id
+         ORDER BY ft.is_pinned DESC, ft.updated_at DESC`;
+
+    const result = category
+      ? await pool.query(query, [category])
+      : await pool.query(query);
+
+    return result.rows;
+  }
+
+  async getForumThread(id: string): Promise<ForumThread | undefined> {
+    const result = await db
+      .select()
+      .from(forumThreads)
+      .where(eq(forumThreads.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async createForumThread(thread: InsertForumThread): Promise<ForumThread> {
+    const result = await db.insert(forumThreads).values(thread).returning();
+    return result[0];
+  }
+
+  async updateForumThread(id: string, updates: Partial<ForumThread>): Promise<ForumThread> {
+    const result = await db
+      .update(forumThreads)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(forumThreads.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getForumPosts(threadId: string): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT fp.*, p.display_name as "authorName", p.level as "authorLevel"
+       FROM forum_posts fp
+       INNER JOIN profiles p ON fp.author_id = p.user_id
+       WHERE fp.thread_id = $1
+       AND fp.is_hidden = false
+       ORDER BY fp.created_at ASC`,
+      [threadId]
+    );
+    return result.rows;
+  }
+
+  async createForumPost(post: InsertForumPost): Promise<ForumPost> {
+    const result = await db.insert(forumPosts).values(post).returning();
+    
+    // Update thread's updatedAt
+    await db
+      .update(forumThreads)
+      .set({ updatedAt: new Date() })
+      .where(eq(forumThreads.id, post.threadId));
+    
+    return result[0];
+  }
+
+  async getBallotDiscussionThread(ballotId: string): Promise<ForumThread | undefined> {
+    const result = await db
+      .select()
+      .from(forumThreads)
+      .where(eq(forumThreads.ballotId, ballotId))
+      .limit(1);
+    return result[0];
+  }
+
+  // Notifications
+  async getUserNotifications(userId: string, unreadOnly = false): Promise<Notification[]> {
+    const query = unreadOnly
+      ? db.select().from(notifications)
+          .where(and(eq(notifications.userId, userId), eq(notifications.isRead, false)))
+          .orderBy(desc(notifications.createdAt))
+      : db.select().from(notifications)
+          .where(eq(notifications.userId, userId))
+          .orderBy(desc(notifications.createdAt))
+          .limit(50);
+    
+    return query;
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const result = await db.insert(notifications).values(notification).returning();
+    return result[0];
+  }
+
+  async markNotificationAsRead(id: string): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, id));
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.userId, userId));
   }
 }
 
