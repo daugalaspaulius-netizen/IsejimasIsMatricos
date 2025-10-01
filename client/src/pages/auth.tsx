@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Unlock } from "lucide-react";
+import { t } from "@/lib/translations";
 
 export default function Auth() {
   const [, setLocation] = useLocation();
@@ -34,14 +35,14 @@ export default function Auth() {
     try {
       await login(loginForm.email, loginForm.password);
       toast({
-        title: "Welcome back!",
-        description: "You have successfully logged in.",
+        title: t('auth.welcomeBack'),
+        description: t('auth.accountCreated'),
       });
       setLocation("/");
     } catch (error) {
       toast({
-        title: "Login failed",
-        description: "Please check your credentials and try again.",
+        title: t('auth.loginFailed'),
+        description: t('auth.checkCredentials'),
         variant: "destructive"
       });
     } finally {
@@ -54,8 +55,8 @@ export default function Auth() {
     
     if (signupForm.password !== signupForm.confirmPassword) {
       toast({
-        title: "Passwords don't match",
-        description: "Please make sure your passwords match.",
+        title: t('auth.passwordsDontMatch'),
+        description: t('auth.passwordsMustMatch'),
         variant: "destructive"
       });
       return;
@@ -66,14 +67,14 @@ export default function Auth() {
     try {
       await signup(signupForm.email, signupForm.username, signupForm.password);
       toast({
-        title: "Welcome to Exit Matrix!",
-        description: "Your account has been created successfully.",
+        title: t('auth.welcomeTitle'),
+        description: t('auth.accountCreated'),
       });
       setLocation("/");
     } catch (error) {
       toast({
-        title: "Signup failed",
-        description: "Please try again with different credentials.",
+        title: t('auth.signupFailed'),
+        description: t('auth.tryDifferentCredentials'),
         variant: "destructive"
       });
     } finally {
@@ -93,10 +94,10 @@ export default function Auth() {
           </div>
           <div>
             <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              Exit Matrix
+              {t('app.name')}
             </h1>
             <p className="text-muted-foreground">
-              Join the community that shapes the future
+              {t('auth.joinCommunity')}
             </p>
           </div>
         </div>
@@ -104,27 +105,27 @@ export default function Auth() {
         {/* Auth Tabs */}
         <Tabs defaultValue="login" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login" data-testid="tab-login">Login</TabsTrigger>
-            <TabsTrigger value="signup" data-testid="tab-signup">Sign Up</TabsTrigger>
+            <TabsTrigger value="login" data-testid="tab-login">{t('auth.login')}</TabsTrigger>
+            <TabsTrigger value="signup" data-testid="tab-signup">{t('auth.signUp')}</TabsTrigger>
           </TabsList>
 
           {/* Login Tab */}
           <TabsContent value="login">
             <Card className="glass-card bg-card/50 backdrop-blur-sm border border-border/50">
               <CardHeader>
-                <CardTitle>Welcome Back</CardTitle>
+                <CardTitle>{t('auth.welcomeBack')}</CardTitle>
                 <CardDescription>
-                  Enter your credentials to access your account
+                  {t('auth.enterCredentials')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleLogin} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="login-email">Email</Label>
+                    <Label htmlFor="login-email">{t('auth.email')}</Label>
                     <Input
                       id="login-email"
                       type="email"
-                      placeholder="your@email.com"
+                      placeholder={t('auth.emailPlaceholder')}
                       value={loginForm.email}
                       onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
                       required
@@ -132,7 +133,7 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="login-password">Password</Label>
+                    <Label htmlFor="login-password">{t('auth.password')}</Label>
                     <Input
                       id="login-password"
                       type="password"
@@ -149,7 +150,7 @@ export default function Auth() {
                     disabled={isLoading}
                     data-testid="button-login"
                   >
-                    {isLoading ? "Logging in..." : "Login"}
+                    {isLoading ? t('auth.loggingIn') : t('auth.login')}
                   </Button>
                   <div className="text-center mt-4">
                     <a 
@@ -169,19 +170,19 @@ export default function Auth() {
           <TabsContent value="signup">
             <Card className="glass-card bg-card/50 backdrop-blur-sm border border-border/50">
               <CardHeader>
-                <CardTitle>Create Account</CardTitle>
+                <CardTitle>{t('auth.createAccount')}</CardTitle>
                 <CardDescription>
-                  Join our community and start earning points
+                  {t('auth.joinCommunity')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSignup} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
+                    <Label htmlFor="signup-email">{t('auth.email')}</Label>
                     <Input
                       id="signup-email"
                       type="email"
-                      placeholder="your@email.com"
+                      placeholder={t('auth.emailPlaceholder')}
                       value={signupForm.email}
                       onChange={(e) => setSignupForm({ ...signupForm, email: e.target.value })}
                       required
@@ -189,11 +190,11 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-username">Username</Label>
+                    <Label htmlFor="signup-username">{t('auth.username')}</Label>
                     <Input
                       id="signup-username"
                       type="text"
-                      placeholder="username"
+                      placeholder={t('auth.usernamePlaceholder')}
                       value={signupForm.username}
                       onChange={(e) => setSignupForm({ ...signupForm, username: e.target.value })}
                       required
@@ -201,7 +202,7 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
+                    <Label htmlFor="signup-password">{t('auth.password')}</Label>
                     <Input
                       id="signup-password"
                       type="password"
@@ -213,7 +214,7 @@ export default function Auth() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-confirm-password">Confirm Password</Label>
+                    <Label htmlFor="signup-confirm-password">{t('auth.confirmPassword')}</Label>
                     <Input
                       id="signup-confirm-password"
                       type="password"
@@ -230,7 +231,7 @@ export default function Auth() {
                     disabled={isLoading}
                     data-testid="button-signup"
                   >
-                    {isLoading ? "Creating account..." : "Create Account"}
+                    {isLoading ? t('auth.creatingAccount') : t('auth.createAccount')}
                   </Button>
                 </form>
               </CardContent>
@@ -241,12 +242,12 @@ export default function Auth() {
         {/* Features Preview */}
         <Card className="glass-card bg-card/50 backdrop-blur-sm border border-border/50">
           <CardContent className="p-4">
-            <h3 className="font-semibold mb-2">What awaits you:</h3>
+            <h3 className="font-semibold mb-2">{t('features.title')}</h3>
             <ul className="text-sm text-muted-foreground space-y-1">
-              <li>• Earn points through learning and participation</li>
-              <li>• Vote on community proposals and budget allocation</li>
-              <li>• Access transparent treasury dashboard</li>
-              <li>• Unlock higher levels and new features</li>
+              <li>• {t('features.earnPoints')}</li>
+              <li>• {t('features.voteOnProposals')}</li>
+              <li>• {t('features.transparentTreasury')}</li>
+              <li>• {t('features.unlockLevels')}</li>
             </ul>
           </CardContent>
         </Card>
