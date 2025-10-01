@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "./button";
 import { useAuth } from "@/lib/auth";
 import { Menu, X, Unlock, Coins, Trophy, Shield } from "lucide-react";
+import { t } from "@/lib/translations";
 
 export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -13,14 +14,14 @@ export function Navbar() {
   const isModerator = ['moderator', 'admin'].includes(userRole) || profile?.isEmployee;
 
   const navigation = [
-    { name: "Home", href: "/" },
-    { name: "Community", href: "/community" },
-    { name: "Vote", href: "/vote" },
-    { name: "Treasury", href: "/treasury" },
+    { name: t('nav.home'), href: "/" },
+    { name: t('nav.community'), href: "/community" },
+    { name: t('nav.vote'), href: "/vote" },
+    { name: t('nav.treasury'), href: "/treasury" },
   ];
   
   if (isModerator) {
-    navigation.push({ name: "Moderation", href: "/moderation" });
+    navigation.push({ name: t('nav.moderation'), href: "/moderation" });
   }
 
   if (!user) {
@@ -32,13 +33,13 @@ export function Navbar() {
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                 <Unlock className="h-4 w-4 text-primary-foreground" />
               </div>
-              <span className="text-xl font-bold">Exit Matrix</span>
+              <span className="text-xl font-bold">{t('app.nameShort')}</span>
             </Link>
             
             <div className="flex items-center space-x-4">
               <Link href="/auth">
                 <Button variant="outline" size="sm">
-                  Sign In
+                  {t('nav.signIn')}
                 </Button>
               </Link>
             </div>
@@ -67,7 +68,7 @@ export function Navbar() {
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                 <Unlock className="h-4 w-4 text-primary-foreground" />
               </div>
-              <span className="text-xl font-bold">Exit Matrix</span>
+              <span className="text-xl font-bold">{t('app.nameShort')}</span>
             </Link>
           </div>
           
@@ -109,7 +110,7 @@ export function Navbar() {
             </div>
             
             <Button variant="ghost" size="sm" onClick={logout} data-testid="button-logout">
-              Logout
+              {t('nav.logout')}
             </Button>
           </div>
         </div>
