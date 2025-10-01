@@ -30,17 +30,24 @@ export const pointsLedger = pgTable("points_ledger", {
   createdAt: timestamp("created_at"),
 });
 
+export const proposals = pgTable("proposals", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: uuid("author_id").references(() => users.id).notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  type: text("type").notNull(),
+  status: text("status").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const ballots = pgTable("ballots", {
   id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  title: text("title").notNull(),
-  description: text("description").notNull(),
-  proposedBy: uuid("proposed_by").references(() => users.id).notNull(),
-  options: jsonb("options").notNull(), // Array of voting options
-  quorumRequired: integer("quorum_required").default(70).notNull(),
-  status: text("status").default("active").notNull(), // 'active', 'completed', 'cancelled'
-  secretVoteLimit: integer("secret_vote_limit").default(20).notNull(), // Max % of secret votes
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  endsAt: timestamp("ends_at"),
+  proposalId: uuid("proposal_id").references(() => proposals.id).notNull(),
+  startsAt: timestamp("starts_at").notNull(),
+  endsAt: timestamp("ends_at").notNull(),
+  quorumPct: integer("quorum_pct").notNull(),
+  secretCapPct: integer("secret_cap_pct").notNull(),
+  createdBy: uuid("created_by").references(() => users.id).notNull(),
 });
 
 export const ballotVotes = pgTable("ballot_votes", {
@@ -135,7 +142,8 @@ export const employeeKpis = pgTable("employee_kpis", {
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
 export const insertPointsLedgerSchema = createInsertSchema(pointsLedger).omit({ id: true, createdAt: true });
-export const insertBallotSchema = createInsertSchema(ballots).omit({ id: true, createdAt: true });
+export const insertProposalSchema = createInsertSchema(proposals).omit({ id: true, createdAt: true });
+export const insertBallotSchema = createInsertSchema(ballots).omit({ id: true });
 export const insertBallotVoteSchema = createInsertSchema(ballotVotes).omit({ id: true, createdAt: true });
 export const insertTreasuryTransactionSchema = createInsertSchema(treasuryTransactions).omit({ id: true, createdAt: true });
 export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({ id: true, createdAt: true, updatedAt: true });
@@ -155,6 +163,8 @@ export type InsertProfile = z.infer<typeof insertProfileSchema>;
 export type Profile = typeof profiles.$inferSelect;
 export type InsertPointsLedger = z.infer<typeof insertPointsLedgerSchema>;
 export type PointsLedger = typeof pointsLedger.$inferSelect;
+export type InsertProposal = z.infer<typeof insertProposalSchema>;
+export type Proposal = typeof proposals.$inferSelect;
 export type InsertBallot = z.infer<typeof insertBallotSchema>;
 export type Ballot = typeof ballots.$inferSelect;
 export type InsertBallotVote = z.infer<typeof insertBallotVoteSchema>;

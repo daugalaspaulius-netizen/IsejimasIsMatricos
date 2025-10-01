@@ -124,7 +124,7 @@ export default function Home() {
                   <div>
                     <p className="text-sm text-muted-foreground">Total Points</p>
                     <p className="text-3xl font-bold text-primary" data-testid="text-total-points">
-                      {profile.totalPoints.toLocaleString()}
+                      {((profile as any).points || 0).toLocaleString()}
                     </p>
                     <p className="text-xs text-muted-foreground">+50 this week</p>
                   </div>
@@ -142,10 +142,10 @@ export default function Home() {
                   <div>
                     <p className="text-sm text-muted-foreground">Current Level</p>
                     <p className="text-3xl font-bold text-accent" data-testid="text-current-level">
-                      {profile.currentLevel}
+                      {(profile as any).level || 1}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {profile.currentLevel >= 6 ? "Voting enabled" : "Level 6 for voting"}
+                      {((profile as any).level || 1) >= 6 ? "Voting enabled" : "Level 6 for voting"}
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-accent/20 rounded-xl flex items-center justify-center">

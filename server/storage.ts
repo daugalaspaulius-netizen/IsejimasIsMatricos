@@ -196,16 +196,32 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getBallots(status?: string): Promise<Ballot[]> {
-    const query = db.select().from(ballots);
-    if (status) {
-      query.where(eq(ballots.status, status));
-    }
-    return query.orderBy(desc(ballots.createdAt));
+    // Ballots are joined with proposals in the database
+    const query = status
+      ? `SELECT b.*, p.title, p.body, p.author_id as "authorId", p.status as "proposalStatus"
+         FROM ballots b
+         INNER JOIN proposals p ON b.proposal_id = p.id
+         WHERE p.status = $1
+         ORDER BY b.starts_at DESC`
+      : `SELECT b.*, p.title, p.body, p.author_id as "authorId", p.status as "proposalStatus"
+         FROM ballots b
+         INNER JOIN proposals p ON b.proposal_id = p.id
+         ORDER BY b.starts_at DESC`;
+    
+    const result = status ? await pool.query(query, [status]) : await pool.query(query);
+    return result.rows as any[];
   }
 
   async getBallot(id: string): Promise<Ballot | undefined> {
-    const result = await db.select().from(ballots).where(eq(ballots.id, id)).limit(1);
-    return result[0];
+    const result = await pool.query(
+      `SELECT b.*, p.title, p.body, p.author_id as "authorId", p.status as "proposalStatus"
+       FROM ballots b
+       INNER JOIN proposals p ON b.proposal_id = p.id
+       WHERE b.id = $1
+       LIMIT 1`,
+      [id]
+    );
+    return result.rows[0];
   }
 
   async createBallot(ballot: InsertBallot): Promise<Ballot> {

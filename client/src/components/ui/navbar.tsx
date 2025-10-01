@@ -93,11 +93,11 @@ export function Navbar() {
               <>
                 <div className="hidden sm:flex items-center space-x-2 bg-secondary px-3 py-1 rounded-full" data-testid="display-points">
                   <Coins className="h-4 w-4 text-accent" />
-                  <span className="text-sm font-medium">{profile.totalPoints.toLocaleString()}</span>
+                  <span className="text-sm font-medium">{((profile as any).points || 0).toLocaleString()}</span>
                 </div>
                 
                 <div className="bg-gradient-to-r from-primary to-accent px-3 py-1 rounded-full text-xs font-bold text-primary-foreground" data-testid="display-level">
-                  LVL {profile.currentLevel}
+                  LVL {(profile as any).level || 1}
                 </div>
               </>
             )}
