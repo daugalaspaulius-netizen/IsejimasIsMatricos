@@ -1,8 +1,10 @@
-// Note: Using Drizzle directly instead of @supabase/supabase-js
-// Environment variables for Supabase connection are handled via DATABASE_URL
+import { createClient } from '@supabase/supabase-js';
 
+// Supabase client setup
 export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "";
 export const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+
+export const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Auth helper functions for the frontend
 export const authHelpers = {
