@@ -779,6 +779,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Employee KPI routes
+  app.get("/api/kpi", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = profile?.role || 'user';
+      
+      const { from, to } = req.query;
+      
+      if (!from || !to) {
+        return res.status(400).json({ error: "from and to parameters required (YYYY-MM-DD format)" });
+      }
+      
+      const kpis = await storage.getEmployeeKpis(from as string, to as string);
+      
+      // Calculate bonus for each employee
+      const kpisWithBonus = kpis.map((kpi: any) => {
+        const base = 100;
+        const invites = parseInt(kpi.calculated_invites || kpi.invites_count || 0);
+        const moderation = parseInt(kpi.calculated_moderation || kpi.moderation_actions || 0);
+        const contentPosts = parseInt(kpi.content_posts || 0);
+        const nps = parseFloat(kpi.nps || 0);
+        
+        const bonus = base + (invites * 0.2) + (moderation * 0.1) + (nps * 0.5);
+        
+        return {
+          ...kpi,
+          invites_count: invites,
+          moderation_actions: moderation,
+          content_posts: contentPosts,
+          nps: nps,
+          bonus_eur: parseFloat(kpi.bonus_eur || bonus.toFixed(2)),
+          calculated_bonus: bonus.toFixed(2),
+          isReadOnly: userRole !== 'admin'
+        };
+      });
+      
+      res.json(kpisWithBonus);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/kpi/upsert", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      const userRole = profile?.role || 'user';
+      
+      if (userRole !== 'admin') {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+      
+      const { employeeUserId, periodStart, periodEnd, nps, invitesCount, moderationActions, contentPosts } = req.body;
+      
+      if (!employeeUserId || !periodStart || !periodEnd) {
+        return res.status(400).json({ error: "employeeUserId, periodStart, and periodEnd are required" });
+      }
+      
+      // Calculate bonus
+      const base = 100;
+      const invites = parseInt(invitesCount || 0);
+      const moderation = parseInt(moderationActions || 0);
+      const posts = parseInt(contentPosts || 0);
+      const npsValue = parseFloat(nps || 0);
+      const bonusEur = base + (invites * 0.2) + (moderation * 0.1) + (npsValue * 0.5);
+      
+      const result = await storage.upsertEmployeeKpi({
+        employeeUserId,
+        periodStart: new Date(periodStart),
+        periodEnd: new Date(periodEnd),
+        invitesCount: invites,
+        moderationActions: moderation,
+        contentPosts: posts,
+        nps: npsValue.toString(),
+        bonusEur: bonusEur.toString()
+      });
+      
+      res.json(result);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
