@@ -151,6 +151,15 @@ export default function Auth() {
                   >
                     {isLoading ? "Logging in..." : "Login"}
                   </Button>
+                  <div className="text-center mt-4">
+                    <a 
+                      href="/auth/forgot" 
+                      className="text-sm text-primary hover:underline"
+                      data-testid="link-forgot-password"
+                    >
+                      Pamiršai slaptažodį?
+                    </a>
+                  </div>
                 </form>
               </CardContent>
             </Card>
