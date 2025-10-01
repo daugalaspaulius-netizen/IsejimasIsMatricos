@@ -77,6 +77,13 @@ Preferred communication style: Simple, everyday language.
 - POST `/api/auth/signup` - User registration with optional referral code
 - POST `/api/auth/login` - Email/password authentication returning JWT
 
+**Password Recovery:**
+- Supabase Auth integration for password reset flow
+- `/auth/forgot` - Email input page that sends reset link via `supabase.auth.resetPasswordForEmail()`
+- `/auth/reset` - Password update page accessed via email link, uses `supabase.auth.updateUser()`
+- Graceful handling of direct navigation (shows helpful message instead of infinite loading)
+- All UI text in Lithuanian (default language)
+
 **Profile Routes:**
 - GET `/api/profile` - Fetch authenticated user's profile
 - PATCH `/api/profile` - Update profile information
@@ -105,6 +112,13 @@ Preferred communication style: Simple, everyday language.
 - GET `/api/leaderboard` - Fetch top users by points
 
 ## External Dependencies
+
+### Authentication
+- **Supabase Auth**: Password reset and recovery flows
+  - Client-side SDK (`@supabase/supabase-js`) for auth operations
+  - Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+  - Email-based password recovery with secure reset links
+  - Session management for recovery flows
 
 ### Payment Processing
 - **Stripe**: Payment processing for subscriptions

@@ -13,13 +13,23 @@ export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [isReady, setIsReady] = useState(false);
+  const [noSession, setNoSession] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
+    let sessionTimeout: NodeJS.Timeout;
+
     const checkSession = async () => {
+      const hash = window.location.hash;
+      const hasRecoveryToken = hash.includes('type=recovery') || hash.includes('access_token');
+
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
         setIsReady(true);
+      } else if (!hasRecoveryToken) {
+        sessionTimeout = setTimeout(() => {
+          setNoSession(true);
+        }, 2000);
       }
     };
 
@@ -27,11 +37,14 @@ export default function ResetPassword() {
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
+        clearTimeout(sessionTimeout);
         setIsReady(true);
+        setNoSession(false);
       }
     });
 
     return () => {
+      clearTimeout(sessionTimeout);
       authListener?.subscription.unsubscribe();
     };
   }, []);
@@ -119,7 +132,32 @@ export default function ResetPassword() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {!isReady ? (
+            {noSession ? (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground text-center">
+                  Šis puslapis prieinamas tik per slaptažodžio atstatymo nuorodą, kurią gavai el. paštu.
+                </p>
+                <p className="text-sm text-muted-foreground text-center">
+                  Jei dar negavai el. laiško, grįžk į slaptažodžio atkūrimo puslapį ir išsiųsk nuorodą iš naujo.
+                </p>
+                <Button
+                  onClick={() => window.location.href = '/auth/forgot'}
+                  variant="outline"
+                  className="w-full"
+                  data-testid="button-go-to-forgot"
+                >
+                  Grįžti į slaptažodžio atkūrimą
+                </Button>
+                <Button
+                  onClick={() => window.location.href = '/auth'}
+                  variant="ghost"
+                  className="w-full"
+                  data-testid="button-go-to-auth"
+                >
+                  Grįžti į prisijungimą
+                </Button>
+              </div>
+            ) : !isReady ? (
               <div className="space-y-4 text-center">
                 <p className="text-sm text-muted-foreground">
                   Kraunama...
