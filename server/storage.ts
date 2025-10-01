@@ -3,12 +3,12 @@ import { Pool } from "pg";
 import { eq, desc, and, or, count, sum, sql } from "drizzle-orm";
 import { 
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
-  subscriptions, auditLogs, moderationReports, referrals,
+  subscriptions, auditLogs, moderationReports, referrals, employeeKpis,
   type User, type Profile, type InsertUser, type InsertProfile, 
   type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
   type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
   type Ballot, type BallotVote, type TreasuryTransaction, type PointsLedger,
-  type InsertModerationReport, type ModerationReport
+  type InsertModerationReport, type ModerationReport, type InsertEmployeeKpi, type EmployeeKpi
 } from "@shared/schema";
 
 // Use Replit database if DATABASE_URL is not properly set
@@ -91,6 +91,10 @@ export interface IStorage {
   unhideContent(contentType: string, contentId: string): Promise<void>;
   isContentHidden(contentType: string, contentId: string): Promise<boolean>;
   getReportCountForUser(userId: string, hoursAgo: number): Promise<number>;
+  
+  // Employee KPIs
+  getEmployeeKpis(from: string, to: string): Promise<any[]>;
+  upsertEmployeeKpi(kpi: Partial<InsertEmployeeKpi>): Promise<EmployeeKpi>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -478,6 +482,65 @@ export class DatabaseStorage implements IStorage {
       [userId]
     );
     return parseInt(result.rows[0]?.count || '0');
+  }
+
+  async getEmployeeKpis(from: string, to: string): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT 
+        ek.*,
+        p.display_name as "employeeName",
+        p.user_id as "employeeUserId",
+        COALESCE(
+          (SELECT COUNT(*) FROM referrals 
+           WHERE inviter_id = p.user_id 
+           AND status = 'credited'
+           AND created_at BETWEEN $1::date AND $2::date),
+          0
+        ) as calculated_invites,
+        COALESCE(
+          (SELECT COUNT(*) FROM moderation_reports 
+           WHERE resolved_by = p.user_id 
+           AND status = 'closed'
+           AND resolved_at BETWEEN $1::date AND $2::date),
+          0
+        ) as calculated_moderation
+      FROM profiles p
+      LEFT JOIN employee_kpis ek ON ek.employee_user_id = p.user_id 
+        AND ek.period_start = $1::date 
+        AND ek.period_end = $2::date
+      WHERE p.role = 'admin'
+      ORDER BY p.display_name`,
+      [from, to]
+    );
+    return result.rows;
+  }
+
+  async upsertEmployeeKpi(kpi: Partial<InsertEmployeeKpi>): Promise<EmployeeKpi> {
+    const result = await pool.query(
+      `INSERT INTO employee_kpis (
+        employee_user_id, period_start, period_end, 
+        invites_count, content_posts, moderation_actions, nps, bonus_eur
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      ON CONFLICT (employee_user_id, period_start, period_end) 
+      DO UPDATE SET
+        invites_count = EXCLUDED.invites_count,
+        content_posts = EXCLUDED.content_posts,
+        moderation_actions = EXCLUDED.moderation_actions,
+        nps = EXCLUDED.nps,
+        bonus_eur = EXCLUDED.bonus_eur
+      RETURNING *`,
+      [
+        kpi.employeeUserId,
+        kpi.periodStart,
+        kpi.periodEnd,
+        kpi.invitesCount,
+        kpi.contentPosts,
+        kpi.moderationActions,
+        kpi.nps,
+        kpi.bonusEur
+      ]
+    );
+    return result.rows[0];
   }
 }
 

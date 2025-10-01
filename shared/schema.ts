@@ -119,6 +119,19 @@ export const moderationReports = pgTable("moderation_reports", {
   contentHidden: boolean("content_hidden").default(false).notNull(),
 });
 
+export const employeeKpis = pgTable("employee_kpis", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeUserId: uuid("employee_user_id").references(() => users.id).notNull(),
+  periodStart: timestamp("period_start").notNull(),
+  periodEnd: timestamp("period_end").notNull(),
+  invitesCount: integer("invites_count").default(0).notNull(),
+  contentPosts: integer("content_posts").default(0).notNull(),
+  moderationActions: integer("moderation_actions").default(0).notNull(),
+  nps: decimal("nps", { precision: 5, scale: 2 }),
+  bonusEur: decimal("bonus_eur", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -134,6 +147,7 @@ export const insertModerationReportSchema = createInsertSchema(moderationReports
   contentType: true,  // Generated column
   contentId: true     // Generated column
 });
+export const insertEmployeeKpiSchema = createInsertSchema(employeeKpis).omit({ id: true, createdAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -154,3 +168,5 @@ export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertModerationReport = z.infer<typeof insertModerationReportSchema>;
 export type ModerationReport = typeof moderationReports.$inferSelect;
+export type InsertEmployeeKpi = z.infer<typeof insertEmployeeKpiSchema>;
+export type EmployeeKpi = typeof employeeKpis.$inferSelect;
