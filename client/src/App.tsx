@@ -14,6 +14,7 @@ import Vote from "@/pages/vote";
 import Treasury from "@/pages/treasury";
 import Subscribe from "@/pages/subscribe";
 import Admin from "@/pages/admin";
+import AdminKpi from "@/pages/admin/kpi";
 import Profile from "@/pages/profile";
 import Moderation from "@/pages/moderation";
 
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/vote" component={Vote} />
       <Route path="/treasury" component={Treasury} />
       <Route path="/subscribe" component={Subscribe} />
+      <Route path="/admin/kpi" component={AdminKpi} />
       <Route path="/admin" component={Admin} />
       <Route path="/profile" component={Profile} />
       <Route path="/moderation" component={Moderation} />

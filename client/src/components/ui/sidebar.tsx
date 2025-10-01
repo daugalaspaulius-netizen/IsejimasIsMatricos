@@ -10,7 +10,8 @@ import {
   Users, 
   Settings,
   Crown,
-  Shield
+  Shield,
+  BarChart3
 } from "lucide-react";
 
 export function Sidebar() {
@@ -27,6 +28,14 @@ export function Sidebar() {
     { name: "Community", href: "/community", icon: Users },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
+
+  const adminNavigation = [
+    { name: "Admin Panel", href: "/admin", icon: Crown },
+    { name: "Employee KPIs", href: "/admin/kpi", icon: BarChart3 },
+    { name: "Moderation", href: "/moderation", icon: Shield },
+  ];
+
+  const isAdmin = profile.role === 'admin';
 
   const progressToNextLevel = ((profile.totalPoints % 100) / 100) * 100;
   const pointsNeeded = 100 - (profile.totalPoints % 100);
@@ -90,6 +99,35 @@ export function Sidebar() {
             );
           })}
         </nav>
+
+        {/* Admin Navigation */}
+        {isAdmin && (
+          <div className="space-y-2 pt-4 border-t border-border">
+            <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              Admin
+            </h3>
+            <nav className="space-y-2">
+              {adminNavigation.map((item) => {
+                const isActive = location === item.href;
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors group ${
+                      isActive
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-secondary text-muted-foreground hover:text-foreground"
+                    }`}
+                    data-testid={`link-sidebar-${item.name.toLowerCase()}`}
+                  >
+                    <item.icon className="h-5 w-5" />
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
 
         {/* Subscription Status */}
         <div className="glass-card p-4 rounded-lg bg-card/50 backdrop-blur-sm border border-border/50">
