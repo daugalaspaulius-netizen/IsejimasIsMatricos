@@ -5,6 +5,7 @@ import {
   users, profiles, pointsLedger, ballots, ballotVotes, treasuryTransactions, 
   subscriptions, auditLogs, moderationReports, referrals, employeeKpis,
   missions, missionBookings, missionSubmissions, forumThreads, forumPosts, notifications,
+  learningModules, learningProgress,
   type User, type Profile, type InsertUser, type InsertProfile, 
   type InsertPointsLedger, type InsertBallot, type InsertBallotVote,
   type InsertTreasuryTransaction, type InsertSubscription, type InsertAuditLog,
@@ -12,7 +13,8 @@ import {
   type InsertModerationReport, type ModerationReport, type InsertEmployeeKpi, type EmployeeKpi,
   type Mission, type InsertMission, type MissionBooking, type InsertMissionBooking,
   type MissionSubmission, type InsertMissionSubmission, type ForumThread, type InsertForumThread,
-  type ForumPost, type InsertForumPost, type Notification, type InsertNotification
+  type ForumPost, type InsertForumPost, type Notification, type InsertNotification,
+  type LearningModule, type InsertLearningModule, type LearningProgress, type InsertLearningProgress
 } from "@shared/schema";
 
 // Use Replit database if DATABASE_URL is not properly set
@@ -129,6 +131,17 @@ export interface IStorage {
   createNotification(notification: InsertNotification): Promise<Notification>;
   markNotificationAsRead(id: string): Promise<void>;
   markAllNotificationsAsRead(userId: string): Promise<void>;
+  
+  // Learning Modules
+  getLearningModules(activeOnly?: boolean): Promise<LearningModule[]>;
+  getLearningModule(id: string): Promise<LearningModule | undefined>;
+  createLearningModule(module: InsertLearningModule): Promise<LearningModule>;
+  updateLearningModule(id: string, updates: Partial<LearningModule>): Promise<LearningModule>;
+  deleteLearningModule(id: string): Promise<void>;
+  getUserLearningProgress(userId: string): Promise<any[]>;
+  getModuleProgress(userId: string, moduleId: string): Promise<LearningProgress | undefined>;
+  updateLearningProgress(userId: string, moduleId: string, progress: Partial<InsertLearningProgress>): Promise<LearningProgress>;
+  completeLearningModule(userId: string, moduleId: string, pointsAwarded: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -940,6 +953,119 @@ export class DatabaseStorage implements IStorage {
       .update(notifications)
       .set({ isRead: true })
       .where(eq(notifications.userId, userId));
+  }
+
+  // Learning Modules
+  async getLearningModules(activeOnly = false): Promise<LearningModule[]> {
+    const query = activeOnly
+      ? db.select().from(learningModules)
+          .where(eq(learningModules.isActive, true))
+          .orderBy(learningModules.orderIndex)
+      : db.select().from(learningModules)
+          .orderBy(learningModules.orderIndex);
+    
+    return query;
+  }
+
+  async getLearningModule(id: string): Promise<LearningModule | undefined> {
+    const result = await db.select().from(learningModules)
+      .where(eq(learningModules.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async createLearningModule(module: InsertLearningModule): Promise<LearningModule> {
+    const result = await db.insert(learningModules).values(module).returning();
+    return result[0];
+  }
+
+  async updateLearningModule(id: string, updates: Partial<LearningModule>): Promise<LearningModule> {
+    const result = await db
+      .update(learningModules)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(learningModules.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteLearningModule(id: string): Promise<void> {
+    await db.delete(learningModules).where(eq(learningModules.id, id));
+  }
+
+  async getUserLearningProgress(userId: string): Promise<any[]> {
+    const result = await pool.query(
+      `SELECT 
+        lm.id,
+        lm.title,
+        lm.description,
+        lm.video_path as "videoPath",
+        lm.points_on_watch as "pointsOnWatch",
+        lm.order_index as "orderIndex",
+        lm.is_active as "isActive",
+        lm.requires_level as "requiresLevel",
+        COALESCE(lp.status, 'not_started') as status,
+        COALESCE(lp.progress, 0) as progress,
+        lp.completed_at as "completedAt",
+        lp.points_awarded as "pointsAwarded"
+      FROM learning_modules lm
+      LEFT JOIN learning_progress lp ON lm.id = lp.module_id AND lp.user_id = $1
+      WHERE lm.is_active = true
+      ORDER BY lm.order_index`,
+      [userId]
+    );
+    return result.rows;
+  }
+
+  async getModuleProgress(userId: string, moduleId: string): Promise<LearningProgress | undefined> {
+    const result = await db.select().from(learningProgress)
+      .where(and(
+        eq(learningProgress.userId, userId),
+        eq(learningProgress.moduleId, moduleId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async updateLearningProgress(
+    userId: string, 
+    moduleId: string, 
+    progress: Partial<InsertLearningProgress>
+  ): Promise<LearningProgress> {
+    // Check if progress already exists
+    const existing = await this.getModuleProgress(userId, moduleId);
+    
+    if (existing) {
+      // Update existing progress
+      const result = await db
+        .update(learningProgress)
+        .set({ ...progress, updatedAt: new Date() })
+        .where(and(
+          eq(learningProgress.userId, userId),
+          eq(learningProgress.moduleId, moduleId)
+        ))
+        .returning();
+      return result[0];
+    } else {
+      // Create new progress entry
+      const result = await db
+        .insert(learningProgress)
+        .values({
+          userId,
+          moduleId,
+          ...progress
+        })
+        .returning();
+      return result[0];
+    }
+  }
+
+  async completeLearningModule(userId: string, moduleId: string, pointsAwarded: number): Promise<void> {
+    await this.updateLearningProgress(userId, moduleId, {
+      status: 'completed',
+      progress: 100,
+      completedAt: new Date(),
+      pointsAwarded
+    });
   }
 }
 

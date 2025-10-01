@@ -109,6 +109,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Profile routes
+  app.patch("/api/profile", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      // Only allow updating specific safe fields - NO role changes!
+      const allowedFields: Partial<Profile> = {};
+      
+      if (req.body.displayName !== undefined) {
+        allowedFields.displayName = req.body.displayName;
+      }
+      
+      if (req.body.avatarUrl !== undefined) {
+        allowedFields.avatarUrl = req.body.avatarUrl;
+      }
+      
+      const updated = await storage.updateProfile(req.user!.id, allowedFields);
+      res.json(updated);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/profile", requireAuth, async (req: AuthRequest, res) => {
     try {
       const profile = await storage.getProfile(req.user!.id);
@@ -1179,6 +1199,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       await storage.markAllNotificationsAsRead(req.user!.id);
       res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Learning Module routes
+  app.get("/api/learning/modules", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      // If admin, return all modules; otherwise return user's progress
+      const profile = await storage.getProfile(req.user!.id);
+      
+      if (profile?.role === "admin") {
+        const modules = await storage.getLearningModules(false);
+        res.json(modules);
+      } else {
+        const progress = await storage.getUserLearningProgress(req.user!.id);
+        res.json(progress);
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/learning/modules", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      
+      if (profile?.role !== "admin") {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+
+      const module = await storage.createLearningModule({
+        title: req.body.title,
+        description: req.body.description,
+        videoPath: req.body.videoPath,
+        pointsOnWatch: req.body.pointsOnWatch,
+        orderIndex: req.body.orderIndex,
+        requiresLevel: req.body.requiresLevel || 0,
+        createdBy: req.user!.id,
+      });
+      
+      res.json(module);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/learning/modules/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const profile = await storage.getProfile(req.user!.id);
+      
+      if (profile?.role !== "admin") {
+        return res.status(403).json({ error: "Admin privileges required" });
+      }
+
+      await storage.deleteLearningModule(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/learning/progress", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const progress = await storage.getUserLearningProgress(req.user!.id);
+      res.json(progress);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/learning/complete/:moduleId", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const { moduleId } = req.params;
+      const module = await storage.getLearningModule(moduleId);
+      
+      if (!module) {
+        return res.status(404).json({ error: "Module not found" });
+      }
+
+      // Award points and mark as complete
+      await storage.addPoints(
+        req.user!.id,
+        module.pointsOnWatch,
+        "video_watch",
+        `Completed: ${module.title}`
+      );
+
+      await storage.completeLearningModule(
+        req.user!.id,
+        moduleId,
+        module.pointsOnWatch
+      );
+
+      res.json({ success: true, points: module.pointsOnWatch });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

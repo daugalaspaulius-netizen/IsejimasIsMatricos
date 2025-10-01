@@ -13,6 +13,7 @@ export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey(),
   userId: uuid("user_id").references(() => users.id).notNull(),
   displayName: text("display_name"),
+  avatarUrl: text("avatar_url"),
   points: integer("points"),
   level: integer("level"),
   subscriptionActive: boolean("subscription_active"),
@@ -201,6 +202,34 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const learningModules = pgTable("learning_modules", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  videoPath: text("video_path").notNull(),
+  pointsOnWatch: integer("points_on_watch").notNull().default(50),
+  quizId: uuid("quiz_id"),
+  orderIndex: integer("order_index").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  requiresLevel: integer("requires_level").default(0),
+  createdBy: uuid("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const learningProgress = pgTable("learning_progress", {
+  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: uuid("user_id").references(() => users.id).notNull(),
+  moduleId: uuid("module_id").references(() => learningModules.id).notNull(),
+  status: text("status").notNull().default('not_started'), // 'not_started', 'in_progress', 'completed'
+  progress: integer("progress").default(0).notNull(), // 0-100
+  watchedAt: timestamp("watched_at"),
+  completedAt: timestamp("completed_at"),
+  pointsAwarded: integer("points_awarded").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertProfileSchema = createInsertSchema(profiles).omit({ id: true });
@@ -224,6 +253,8 @@ export const insertMissionSubmissionSchema = createInsertSchema(missionSubmissio
 export const insertForumThreadSchema = createInsertSchema(forumThreads).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertForumPostSchema = createInsertSchema(forumPosts).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+export const insertLearningModuleSchema = createInsertSchema(learningModules).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertLearningProgressSchema = createInsertSchema(learningProgress).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -260,3 +291,7 @@ export type InsertForumPost = z.infer<typeof insertForumPostSchema>;
 export type ForumPost = typeof forumPosts.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+export type InsertLearningModule = z.infer<typeof insertLearningModuleSchema>;
+export type LearningModule = typeof learningModules.$inferSelect;
+export type InsertLearningProgress = z.infer<typeof insertLearningProgressSchema>;
+export type LearningProgress = typeof learningProgress.$inferSelect;

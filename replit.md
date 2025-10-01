@@ -12,6 +12,69 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### Full Feature Update: Learning, Account, Admin Content (October 1, 2025)
+- **Routing & Navigation**:
+  - Added /community and /settings routes with placeholder pages
+  - Added /account route for comprehensive profile management
+  - Added /admin/content route for video upload management
+  - Implemented proper 404 catch-all handling
+- **Learning System**:
+  - Created learning_modules and learning_progress tables
+  - Fixed video player with proper async play() promise handling and user interaction guards
+  - Added module unlocking based on level and completion tracking
+  - Implemented points-on-watch system with completion endpoint
+  - Added full CRUD API for learning modules (admin-only creation/deletion)
+- **Account/Profile Page**:
+  - Built comprehensive Account page with avatar upload functionality
+  - Implemented level badge overlays on avatars (LVL 1-10 with gradient colors)
+  - Added profile editing for display name
+  - Integrated Supabase Storage for avatar uploads
+  - Added referral code display and copy-to-clipboard functionality
+  - Included language toggle (EN/LT) directly in Account page
+  - Display points, level, and votes cast with visual badges
+- **Admin Content Management**:
+  - Created /admin/content page for video upload to Supabase Storage
+  - Form includes: title, description, points, order index, required level, video file
+  - Integrated with Supabase Storage for video hosting
+  - Lists all learning modules with ability to delete
+  - Admin-only access control
+- **Supabase Storage Integration**:
+  - Created comprehensive storage utilities in storage-utils.ts
+  - Support for signed URLs for secure uploads/downloads
+  - Avatar-specific helpers for user profile images
+  - Video-specific helpers for training content
+  - File validation for images (2MB limit, JPG/PNG/WebP) and videos (500MB, MP4/WebM)
+- **Database Updates**:
+  - Added learning_modules table (id, title, description, video_path, points_on_watch, order_index, is_active, requires_level)
+  - Added learning_progress table (tracks user completion, progress percentage, points awarded)
+  - Added avatar_url column to profiles table
+  - Created indexes for optimal query performance
+- **API Routes Added**:
+  - GET /api/learning/modules - fetch modules or user progress
+  - POST /api/learning/modules - create module (admin only)
+  - DELETE /api/learning/modules/:id - delete module (admin only)
+  - GET /api/learning/progress - get user's learning progress
+  - POST /api/learning/complete/:moduleId - complete module and award points
+  - PATCH /api/profile - update profile (displayName, avatarUrl only - no role changes)
+- **Translations**:
+  - Extended EN/LT translations for all new features
+  - Added account, adminContent, community, settings, notFound sections
+  - 70+ new translation keys covering all UI elements
+- **Testing Helper**:
+  - Created db/test-voting-access.sql for testing voting gate
+  - Script to temporarily elevate user to level 6 with active subscription
+
+**Security Notes**:
+- Profile update endpoint explicitly prevents role changes
+- Admin-only routes check user role before allowing access
+- Supabase Storage integration requires proper bucket policies (see deployment notes)
+
+**Known Issues/TODO**:
+- Supabase Storage buckets (avatars, training-videos) need to be manually created
+- RLS policies need to be configured for secure storage access
+- Consider using server-issued signed upload URLs instead of client-side uploads for enhanced security
+- Video player currently has both direct points API and completion endpoint (needs consolidation)
+
 ### Missions System + Dual Forums + Enhanced Voting Gate (October 1, 2025)
 - **Missions System Backend** - Implemented complete mission workflow:
   - Database schema: missions, mission_bookings, mission_submissions tables

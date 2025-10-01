@@ -27,18 +27,33 @@ export function VideoPlayer({
   const [isMuted, setIsMuted] = useState(false);
   const [hasWatched, setHasWatched] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [canPlay, setCanPlay] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const { refreshProfile } = useAuth();
   const { toast } = useToast();
 
-  const handlePlay = () => {
-    if (videoRef.current) {
+  const handlePlay = async () => {
+    if (!videoRef.current || !canPlay) return;
+    
+    try {
       if (isPlaying) {
+        // Pause the video
         videoRef.current.pause();
+        setIsPlaying(false);
       } else {
-        videoRef.current.play();
+        // Play the video and await the promise
+        await videoRef.current.play();
+        setIsPlaying(true);
       }
-      setIsPlaying(!isPlaying);
+    } catch (error) {
+      // Handle play() promise rejection (e.g., user interaction required)
+      console.error("Video play failed:", error);
+      toast({
+        title: "Playback Error",
+        description: "Unable to play video. Please try clicking the play button again.",
+        variant: "destructive"
+      });
+      setIsPlaying(false);
     }
   };
 
@@ -98,6 +113,8 @@ export function VideoPlayer({
             ref={videoRef}
             className="w-full h-full object-cover"
             poster={thumbnailUrl}
+            onCanPlay={() => setCanPlay(true)}
+            onLoadedData={() => setCanPlay(true)}
             onEnded={handleVideoEnd}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}

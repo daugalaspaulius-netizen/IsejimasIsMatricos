@@ -18,8 +18,12 @@ import Treasury from "@/pages/treasury";
 import Subscribe from "@/pages/subscribe";
 import Admin from "@/pages/admin";
 import AdminKpi from "@/pages/admin/kpi";
+import AdminContent from "@/pages/admin/content";
 import Profile from "@/pages/profile";
+import Account from "@/pages/Account";
 import Moderation from "@/pages/moderation";
+import Community from "@/pages/Community";
+import Settings from "@/pages/Settings";
 
 function Router() {
   return (
@@ -33,9 +37,13 @@ function Router() {
       <Route path="/treasury" component={Treasury} />
       <Route path="/subscribe" component={Subscribe} />
       <Route path="/admin/kpi" component={AdminKpi} />
+      <Route path="/admin/content" component={AdminContent} />
       <Route path="/admin" component={Admin} />
       <Route path="/profile" component={Profile} />
+      <Route path="/account" component={Account} />
       <Route path="/moderation" component={Moderation} />
+      <Route path="/community" component={Community} />
+      <Route path="/settings" component={Settings} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>

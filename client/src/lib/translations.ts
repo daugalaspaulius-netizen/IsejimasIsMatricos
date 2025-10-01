@@ -413,6 +413,71 @@ export const en = {
     missionRejected: "Your mission was rejected",
     subscriptionNowActive: "Your subscription is now active",
   },
+
+  // Community
+  community: {
+    comingSoon: "Forum Coming Soon",
+    description: "Our community forum is under development and will be available soon. Here you'll be able to create discussion threads, participate in conversations, and connect with other members.",
+  },
+
+  // Settings
+  settings: {
+    comingSoon: "Settings Coming Soon",
+    description: "Settings page is under development. Soon you'll be able to customize your preferences, manage notifications, and configure your account.",
+  },
+
+  // Account
+  account: {
+    title: "Account",
+    avatar: "Avatar",
+    uploadPhoto: "Upload Photo",
+    changePhoto: "Change Photo",
+    points: "Points",
+    level: "Level",
+    votesCast: "Votes Cast",
+    inviteLink: "My Invite Link",
+    copyLink: "Copy Link",
+    linkCopied: "Link Copied!",
+    language: "Language",
+    displayName: "Display Name",
+    saveChanges: "Save Changes",
+    savingChanges: "Saving...",
+    changesSaved: "Changes Saved!",
+    profileUpdated: "Your profile has been updated successfully.",
+    uploadingAvatar: "Uploading avatar...",
+    avatarUploaded: "Avatar Uploaded!",
+    avatarUpdated: "Your avatar has been updated successfully.",
+    chooseImage: "Choose an image (JPG, PNG, or WebP)",
+    maxFileSize: "Max file size: 2MB",
+    referralCode: "Referral Code",
+  },
+
+  // Admin Content
+  adminContent: {
+    title: "Content Management",
+    uploadVideo: "Upload Video",
+    videoTitle: "Video Title",
+    videoDescription: "Description",
+    pointsOnWatch: "Points on Watch",
+    orderIndex: "Order Index",
+    isActive: "Active",
+    uploadingVideo: "Uploading video...",
+    videoUploaded: "Video Uploaded!",
+    videoCreated: "Learning module created successfully.",
+    chooseVideo: "Choose a video file (MP4, WebM)",
+    maxVideoSize: "Max file size: 500MB",
+    createModule: "Create Module",
+    modules: "Learning Modules",
+    edit: "Edit",
+    delete: "Delete",
+  },
+
+  // Not Found
+  notFound: {
+    title: "Page Not Found",
+    description: "The page you're looking for doesn't exist or has been moved.",
+    goHome: "Go Home",
+  },
 };
 
 // Lithuanian translations
@@ -841,6 +906,71 @@ export const lt = {
     missionApproved: "Jūsų misija buvo patvirtinta",
     missionRejected: "Jūsų misija buvo atmesta",
     subscriptionNowActive: "Jūsų prenumerata dabar aktyvi",
+  },
+
+  // Community
+  community: {
+    comingSoon: "Forumas netrukus",
+    description: "Mūsų bendruomenės forumas kuriamas ir bus prieinamas netrukus. Čia galėsite kurti diskusijų temas, dalyvauti pokalbiuose ir bendrauti su kitais nariais.",
+  },
+
+  // Settings
+  settings: {
+    comingSoon: "Nustatymai netrukus",
+    description: "Nustatymų puslapis kuriamas. Netrukus galėsite pritaikyti savo nuostatas, valdyti pranešimus ir konfigūruoti savo paskyrą.",
+  },
+
+  // Account
+  account: {
+    title: "Paskyra",
+    avatar: "Avataras",
+    uploadPhoto: "Įkelti nuotrauką",
+    changePhoto: "Pakeisti nuotrauką",
+    points: "Taškai",
+    level: "Lygis",
+    votesCast: "Balsavimų skaičius",
+    inviteLink: "Mano kvietimo nuoroda",
+    copyLink: "Kopijuoti nuorodą",
+    linkCopied: "Nuoroda nukopijuota!",
+    language: "Kalba",
+    displayName: "Rodomas vardas",
+    saveChanges: "Išsaugoti pakeitimus",
+    savingChanges: "Išsaugoma...",
+    changesSaved: "Pakeitimai išsaugoti!",
+    profileUpdated: "Jūsų profilis sėkmingai atnaujintas.",
+    uploadingAvatar: "Įkeliamas avataras...",
+    avatarUploaded: "Avataras įkeltas!",
+    avatarUpdated: "Jūsų avataras sėkmingai atnaujintas.",
+    chooseImage: "Pasirinkite paveikslėlį (JPG, PNG arba WebP)",
+    maxFileSize: "Maks. failo dydis: 2MB",
+    referralCode: "Pakvietimo kodas",
+  },
+
+  // Admin Content
+  adminContent: {
+    title: "Turinio valdymas",
+    uploadVideo: "Įkelti video",
+    videoTitle: "Video pavadinimas",
+    videoDescription: "Aprašymas",
+    pointsOnWatch: "Taškai už peržiūrą",
+    orderIndex: "Eilės numeris",
+    isActive: "Aktyvus",
+    uploadingVideo: "Įkeliamas video...",
+    videoUploaded: "Video įkeltas!",
+    videoCreated: "Mokymo modulis sėkmingai sukurtas.",
+    chooseVideo: "Pasirinkite video failą (MP4, WebM)",
+    maxVideoSize: "Maks. failo dydis: 500MB",
+    createModule: "Sukurti modulį",
+    modules: "Mokymo moduliai",
+    edit: "Redaguoti",
+    delete: "Ištrinti",
+  },
+
+  // Not Found
+  notFound: {
+    title: "Puslapis nerastas",
+    description: "Puslapis, kurio ieškote, neegzistuoja arba buvo perkeltas.",
+    goHome: "Grįžti į pradžią",
   },
 };
 

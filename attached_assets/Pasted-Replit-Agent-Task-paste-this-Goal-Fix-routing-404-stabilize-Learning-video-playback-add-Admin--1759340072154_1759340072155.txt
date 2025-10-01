@@ -1,0 +1,246 @@
+Replit Agent Task (paste this)
+
+Goal: Fix routing/404, stabilize Learning video playback, add Admin video upload via Supabase Storage, implement full Account/Profile page (avatar upload + level/points badges), and make the app testable end-to-end (LT/EN).
+
+1) Routing & 404 (Community/Settings)
+
+Add routes for /community and /settings with placeholder components (no 404).
+
+Add a catch-all * NotFound page.
+
+Ensure SPA fallback is configured so direct refresh on sub-routes doesn’t 404.
+(Background: Vite/SPA needs client-side routing + server fallback; we currently get 404.)
+Refs: Vite server.hmr.overlay toggling (for dev UX). 
+vitejs
++1
+
+Deliverables
+
+client/src/pages/Community.tsx (placeholder - “Forum coming soon”).
+
+client/src/pages/Settings.tsx (placeholder - “Settings coming soon”).
+
+client/src/pages/NotFound.tsx and final catch-all route.
+
+2) Learning video playback (fix play/pause error)
+
+Update the Learning module video component to:
+
+call video.play() only after onCanPlay/onLoadedData;
+
+await the play() Promise with try/catch;
+
+do not call pause() in the same tick after play();
+
+start playback only after explicit user click if needed by browser policy.
+
+(Optional) During dev, disable intrusive overlay:
+
+// vite.config.js
+export default { server: { hmr: { overlay: false } } }
+
+
+Refs: common cause/fix for play()…interrupted by pause(), Vite overlay options. 
+v2.vitejs.dev
++3
+Reddit
++3
+Supabase
++3
+
+Deliverables
+
+Updated VideoPlayer (or equivalent) component with guarded play() logic.
+
+If using react-player, ensure playing prop doesn’t thrash before play() resolves.
+
+3) Admin content upload (Learning modules) via Supabase Storage
+
+Create a Storage bucket training-videos.
+
+Build /admin/content (admin-only) to:
+
+upload video to training-videos (use signed upload URL or normal upload);
+
+save metadata to learning_modules table:
+id, title, description, video_path, points_on_watch, quiz_id, order_index, is_active.
+
+Serve video via Signed URL (prefer), fallback to public for dev.
+
+Ensure RLS policies allow admins to upload/list/read while keeping content protected.
+
+Refs: Supabase Storage upload, signed URL (upload + read), RLS.
+
+Supabase
++5
+Supabase
++5
+Supabase
++5
+
+Deliverables
+
+/admin/content page (form: title/desc/points/order + file input).
+
+Storage service utils: createSignedUploadUrl, uploadToSignedUrl, createSignedUrlForPlayback.
+
+RLS/policies snippets (if needed) committed to /db/sql or README.
+
+4) Learning flow & points
+
+On video end: award points (e.g., watch_video, +50) via existing endpoint.
+
+Unlock next module by order_index.
+
+(If quiz exists) after passing quiz → additional points, then unlock next item.
+
+Deliverables
+
+Extend current Learning page to show module list, lock/unlock state, and earned points toast.
+
+5) Account / Profile page (NEW)
+
+Create a full Account page (/account) that a logged-in user sees:
+
+Avatar upload:
+
+Image picker (jpg/png/webp), client-side size check.
+
+Upload to avatars/USER_ID in Supabase Storage using signed upload URL.
+
+Save avatar_url into profiles (or view) and refresh UI.
+
+Render avatar using a signed read URL (or public during dev).
+
+Level & Points:
+
+Show current Level badge (LVL n), and Total Points number.
+
+Show weekly points progress bar if available.
+
+Badges overlay:
+
+Overlay the circular badge (LVL1…LVL10) on the avatar (top-right).
+
+Optional tiny counters/chips near avatar: total points, votes cast.
+
+Profile basics:
+
+Display name edit, language toggle (LT/EN).
+
+Show referral code & “Copy invite link”.
+
+Security:
+
+Use RLS-safe operations for avatar and profile update (user can update only their row).
+
+Refs: Supabase Storage avatar patterns (upload + signed URLs), image transformations (optional resizing/cropping), RLS.
+
+Supabase
++5
+Supabase
++5
+Supabase
++5
+
+Deliverables
+
+client/src/pages/Account.tsx with:
+
+avatar upload area + preview;
+
+badge overlay and counters (Level, Points, Votes cast);
+
+profile form (display_name, language).
+
+client/src/lib/storage.ts helpers:
+
+getAvatarSignedUrl(userId), putAvatarSignedUpload(userId, file).
+
+API route(s) to persist avatar_url, display_name.
+
+6) Community (placeholder → minimal forum stub)
+
+Make /community list a few stub topics (no 404), with “Create topic” (disabled for now) and comment placeholder.
+
+Later we’ll connect to the real forum tables and permissions.
+
+7) Voting gate test shortcut (TEMP ONLY)
+
+For testing my account, add a script or run SQL to set:
+
+UPDATE public.profiles
+SET level = 6,
+    subscription_status = 'active'
+WHERE user_id = '<MY_USER_ID>';
+
+
+So I can validate the voting UI. Remove later.
+
+8) i18n (LT first)
+
+Add Lithuanian strings for all new UI:
+
+Account: „Paskyra“, „Įkelti nuotrauką“, „Pakeisti“, „Taškai“, „Lygis“, „Mano kvietimo nuoroda“, „Kopijuoti“, „Kalba: LT / EN“.
+
+Content admin: „Įkelti video“, „Taškai už peržiūrą“, „Sekantis modulis“.
+
+Routing/404: „Puslapis nerastas“, „Bendruomenė (greitai)“, „Nustatymai (greitai)“.
+
+9) Acceptance criteria
+
+/community and /settings no longer 404 (placeholders render).
+
+Learning video plays reliably (no play()/pause() race), ends → +50 points, unlocks next.
+
+/admin/content lets me upload a video to Supabase Storage and register metadata.
+
+/account:
+
+I can upload/change my avatar (stored in Supabase, URL saved in profile).
+
+Avatar shows a Level badge overlay; I see Total Points and Votes cast.
+
+I can edit display name and copy my invite link.
+
+Temporary SQL elevates my level/subscription so I can test Voting page.
+
+Notes / Docs for the implementer
+
+Supabase Storage upload: storage.from(bucket).upload(...) or signed upload flow. 
+Supabase
++2
+Supabase
++2
+
+Signed read URLs for avatars: createSignedUrl. 
+Supabase
++1
+
+Optional image resizing (Pro+): transformation URL params. 
+Supabase
++2
+Supabase
++2
+
+RLS: enable/update policies to restrict profile updates to the owner; limit storage access to the user / admins. 
+Supabase
++1
+
+Vite overlay (dev-only): server.hmr.overlay=false. 
+vitejs
++1
+
+After you finish
+
+Provide the exact paths/files changed.
+
+Share dev URL + test steps:
+
+Upload avatar → see signed image render + badge;
+
+Watch learning video → points + unlock next;
+
+Visit Community/Settings → no 404;
+
+As level 6 + active subscription → see Voting page.
