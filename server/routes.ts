@@ -3,10 +3,12 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { Pool } from "pg";
 import { storage } from "./storage";
+import { supabase } from "./supabase";
 import { 
   insertBallotSchema, insertBallotVoteSchema, insertTreasuryTransactionSchema,
   insertMissionSchema, insertMissionBookingSchema, insertMissionSubmissionSchema,
-  insertForumThreadSchema, insertForumPostSchema, insertNotificationSchema
+  insertForumThreadSchema, insertForumPostSchema, insertNotificationSchema,
+  type Profile
 } from "@shared/schema";
 import { z } from "zod";
 import { hashPassword, verifyPassword, generateToken, requireAuth, type AuthRequest } from "./auth";
@@ -164,6 +166,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ success: true });
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Storage routes - Signed upload URLs
+  const storageUploadSchema = z.object({
+    filename: z.string().min(1).max(255),
+  });
+  
+  const videoUploadSchema = z.object({
+    filename: z.string().min(1).max(255),
+    videoId: z.string().min(1).max(255),
+  });
+  
+  const signedUrlSchema = z.object({
+    bucket: z.enum(['avatars', 'training-videos']),
+    path: z.string().min(1).max(500),
+    expiresIn: z.number().min(60).max(3600).default(3600),
+  });
+  
+  app.post("/api/storage/avatar/upload-url", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const validated = storageUploadSchema.parse(req.body);
+      const userId = req.user!.id;
+      const extension = validated.filename.split('.').pop()?.toLowerCase() || 'jpg';
+      
+      // Validate image extension
+      if (!['jpg', 'jpeg', 'png', 'webp'].includes(extension)) {
+        return res.status(400).json({ error: 'Invalid file type. Only JPG, PNG, and WebP are allowed.' });
+      }
+      
+      const path = `${userId}.${extension}`;
+      
+      const { data, error } = await supabase.storage
+        .from('avatars')
+        .createSignedUploadUrl(path);
+      
+      if (error) {
+        return res.status(500).json({ error: error.message });
+      }
+      
+      res.json({ signedUrl: data.signedUrl, path: data.path, token: data.token });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: 'Invalid request data', details: error.errors });
+      }
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  app.post("/api/storage/video/upload-url", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      // Only admin can upload videos
+      const profile = await storage.getProfile(req.user!.id);
+      if (profile?.role !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required' });
+      }
+      
+      const validated = videoUploadSchema.parse(req.body);
+      const extension = validated.filename.split('.').pop()?.toLowerCase() || 'mp4';
+      
+      // Validate video extension
+      if (!['mp4', 'webm'].includes(extension)) {
+        return res.status(400).json({ error: 'Invalid file type. Only MP4 and WebM are allowed.' });
+      }
+      
+      const path = `${validated.videoId}.${extension}`;
+      
+      const { data, error } = await supabase.storage
+        .from('training-videos')
+        .createSignedUploadUrl(path);
+      
+      if (error) {
+        return res.status(500).json({ error: error.message });
+      }
+      
+      res.json({ signedUrl: data.signedUrl, path: data.path, token: data.token });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: 'Invalid request data', details: error.errors });
+      }
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  app.post("/api/storage/signed-url", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const validated = signedUrlSchema.parse(req.body);
+      
+      // Additional authorization for training-videos bucket
+      if (validated.bucket === 'training-videos') {
+        const profile = await storage.getProfile(req.user!.id);
+        // Only allow access to training videos if user has active subscription or is admin
+        if (!profile?.subscriptionActive && profile?.role !== 'admin') {
+          return res.status(403).json({ error: 'Active subscription or admin role required to access training videos' });
+        }
+      }
+      
+      const { data, error } = await supabase.storage
+        .from(validated.bucket)
+        .createSignedUrl(validated.path, validated.expiresIn);
+      
+      if (error) {
+        return res.status(500).json({ error: error.message });
+      }
+      
+      res.json({ signedUrl: data.signedUrl });
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: 'Invalid request data', details: error.errors });
+      }
       res.status(500).json({ error: error.message });
     }
   });
