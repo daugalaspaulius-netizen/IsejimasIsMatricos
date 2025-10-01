@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/lib/auth";
+import { LanguageProvider } from "@/lib/languageContext";
 import { Navbar } from "@/components/ui/navbar";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
@@ -54,13 +55,15 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthProvider>
-          <div className="min-h-screen bg-background text-foreground">
-            <Navbar />
-            <Toaster />
-            <Router />
-          </div>
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <div className="min-h-screen bg-background text-foreground">
+              <Navbar />
+              <Toaster />
+              <Router />
+            </div>
+          </AuthProvider>
+        </LanguageProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

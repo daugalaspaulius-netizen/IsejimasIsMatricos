@@ -2,13 +2,19 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "./button";
 import { useAuth } from "@/lib/auth";
-import { Menu, X, Unlock, Coins, Trophy, Shield } from "lucide-react";
-import { t } from "@/lib/translations";
+import { Menu, X, Unlock, Coins, Trophy, Shield, Languages } from "lucide-react";
+import { useLanguage } from "@/lib/languageContext";
 
 export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [location] = useLocation();
   const { user, profile, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
+  
+  const toggleLanguage = () => {
+    const newLang = language === 'en' ? 'lt' : 'en';
+    setLanguage(newLang);
+  };
   
   const userRole = (profile as any)?.role || 'user';
   const isModerator = ['moderator', 'admin'].includes(userRole) || profile?.isEmployee;
@@ -37,6 +43,16 @@ export function Navbar() {
             </Link>
             
             <div className="flex items-center space-x-4">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={toggleLanguage}
+                className="flex items-center space-x-1"
+                data-testid="button-language-toggle-guest"
+              >
+                <Languages className="h-4 w-4" />
+                <span className="text-sm font-medium">{language.toUpperCase()}</span>
+              </Button>
               <Link href="/auth">
                 <Button variant="outline" size="sm">
                   {t('nav.signIn')}
@@ -102,6 +118,17 @@ export function Navbar() {
                 </div>
               </>
             )}
+            
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={toggleLanguage}
+              className="flex items-center space-x-1"
+              data-testid="button-language-toggle-auth"
+            >
+              <Languages className="h-4 w-4" />
+              <span className="text-sm font-medium">{language.toUpperCase()}</span>
+            </Button>
             
             <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
               <span className="text-xs font-bold text-primary-foreground">

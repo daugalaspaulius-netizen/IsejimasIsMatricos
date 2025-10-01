@@ -1,8 +1,10 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
-import { t } from "@/lib/translations";
+import { useLanguage } from "@/lib/languageContext";
 
 export default function NotFound() {
+  const { t } = useLanguage();
+  
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
       <Card className="w-full max-w-md mx-4">

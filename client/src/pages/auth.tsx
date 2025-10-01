@@ -8,13 +8,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Unlock } from "lucide-react";
-import { t } from "@/lib/translations";
+import { useLanguage } from "@/lib/languageContext";
 
 export default function Auth() {
   const [, setLocation] = useLocation();
   const [isLoading, setIsLoading] = useState(false);
   const { login, signup } = useAuth();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const [loginForm, setLoginForm] = useState({
     email: "",

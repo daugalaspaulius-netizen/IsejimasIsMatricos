@@ -13,11 +13,12 @@ import {
   Shield,
   BarChart3
 } from "lucide-react";
-import { t } from "@/lib/translations";
+import { useLanguage } from "@/lib/languageContext";
 
 export function Sidebar() {
   const [location] = useLocation();
   const { user, profile } = useAuth();
+  const { t } = useLanguage();
 
   if (!user || !profile) return null;
 

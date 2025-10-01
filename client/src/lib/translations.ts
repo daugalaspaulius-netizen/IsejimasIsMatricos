@@ -1,3 +1,360 @@
+// English translations
+export const en = {
+  // App name
+  app: {
+    name: "Exit from the Matrix",
+    nameShort: "Exit Matrix",
+  },
+
+  // Navigation
+  nav: {
+    home: "Home",
+    community: "Community",
+    vote: "Vote",
+    treasury: "Treasury",
+    moderation: "Moderation",
+    dashboard: "Dashboard",
+    learn: "Learn",
+    settings: "Settings",
+    signIn: "Sign In",
+    logout: "Logout",
+  },
+
+  // Auth
+  auth: {
+    login: "Login",
+    signup: "Sign Up",
+    email: "Email",
+    username: "Username",
+    password: "Password",
+    confirmPassword: "Confirm Password",
+    forgotPassword: "Forgot password?",
+    welcomeBack: "Welcome Back",
+    createAccount: "Create Account",
+    enterCredentials: "Enter your credentials to access your account",
+    joinCommunity: "Join our community and start earning points",
+    loggingIn: "Logging in...",
+    creatingAccount: "Creating account...",
+    welcomeTitle: "Welcome to Exit from the Matrix!",
+    loginSuccess: "Successfully logged in!",
+    accountCreated: "Your account has been created successfully.",
+    loginFailed: "Login failed",
+    signupFailed: "Signup failed",
+    checkCredentials: "Please check your credentials and try again.",
+    tryDifferentCredentials: "Please try again with different credentials.",
+    passwordsDontMatch: "Passwords don't match",
+    passwordsMustMatch: "Please make sure your passwords match.",
+    resetPassword: "Reset Password",
+    newPassword: "New Password",
+    passwordTooShort: "Password too short",
+    passwordMinLength: "Password must be at least 6 characters.",
+    passwordChanged: "Password Changed",
+    nowCanLogin: "You can now login with your new password.",
+    emailPlaceholder: "your@email.com",
+    usernamePlaceholder: "username",
+  },
+
+  // Password Reset
+  passwordReset: {
+    title: "Reset Password",
+    forgot: "Forgot password?",
+    checkEmail: "Check your email",
+    enterEmail: "Enter your email address and we'll send you a password reset link",
+    emailSent: "Email sent",
+    checkInbox: "Check your email for a password reset link.",
+    checkSpam: "We sent an email to {email} with a password reset link. Please check your spam folder too.",
+    sendAgain: "Send again",
+    backToLogin: "Back to login",
+    sending: "Sending...",
+    sendResetLink: "Send reset link",
+    error: "Error",
+    errorSending: "Failed to send email. Please check your email address.",
+    unexpectedError: "An unexpected error occurred. Please try again.",
+    newPasswordTitle: "New Password",
+    setNewPassword: "Set New Password",
+    passwordUpdated: "Password successfully updated",
+    enterNewPassword: "Enter a new password for your account",
+    successfullyUpdated: "Successfully updated your password",
+    repeatPassword: "Repeat password",
+    saving: "Saving...",
+    saveNewPassword: "Save new password",
+    goToLogin: "Go to login",
+    loading: "Loading...",
+    noSession: "This page is only accessible through the password reset link sent to your email.",
+    noSessionHelp: "If you haven't received an email, go back to the password reset page and send a new link.",
+    goToForgot: "Go back to password reset",
+    errorChanging: "Failed to change password. Please try again.",
+    passwordChangedSuccess: "Your password has been successfully changed. You can now login with your new password.",
+  },
+
+  // Features
+  features: {
+    title: "What awaits you:",
+    earnPoints: "Earn points through learning and participation",
+    voteOnProposals: "Vote on community proposals and budget allocation",
+    transparentTreasury: "Access transparent treasury dashboard",
+    unlockLevels: "Unlock higher levels and new features",
+  },
+
+  // Dashboard / Home
+  dashboard: {
+    title: "Dashboard",
+    totalPoints: "Total Points",
+    currentLevel: "Current Level",
+    votesCast: "Votes Cast",
+    thisMonth: "This month",
+    thisWeek: "This week",
+    treasury: "Treasury",
+    availableFunds: "Available Funds",
+    activeVotes: "Active Votes",
+    viewAll: "View All →",
+    votingEnabled: "Voting Enabled",
+    levelForVoting: "Level 6 for voting",
+    noActiveVotes: "No active votes at the moment.",
+    voteNow: "Vote Now",
+    viewDetails: "View Details",
+    progressToQuorum: "Progress to quorum (70%)",
+    learningJourney: "Your Learning Journey",
+    startModule: "Start Module",
+    learningModules: "Learning Modules",
+    completed: "Completed",
+    inProgress: "In Progress",
+    requiresLevel: "Requires level {level}",
+    communityActivity: "Community Activity",
+    points: "points",
+  },
+
+  // Hero section
+  hero: {
+    title: "Exit from the Matrix",
+    subtitle: "Join a community that makes collective decisions, allocates resources transparently, and builds the future together.",
+    startJourney: "Start Journey",
+    learnMore: "Learn More",
+  },
+
+  // Voting
+  voting: {
+    title: "Community Voting",
+    participate: "Participate in collective decision-making",
+    createProposal: "Create Proposal",
+    votingRights: "Voting Rights",
+    active: "Active",
+    inactive: "Inactive",
+    subscriptionRequired: "Subscription required",
+    levelStatus: "Level Status",
+    canPropose: "Can propose",
+    activeVotesCount: "Active Votes",
+    activeTab: "Active",
+    completedTab: "Completed",
+    subscriptionNeeded: "Subscription needed",
+    subscriptionNeededDesc: "You need an active subscription to vote on proposals. You can still view ongoing votes.",
+    noActiveVotesTitle: "No active votes",
+    noActiveVotesDesc: "There are no active proposals at the moment. Check back later or create your own proposal.",
+    quorum: "Quorum",
+    quorumMet: "Quorum met",
+    quorumPending: "Quorum pending",
+    participation: "Participation",
+    votes: "votes",
+    secretVotes: "secret votes",
+    ofTotal: "of total",
+    castYourVote: "Cast your vote",
+    selectYourChoice: "Select your choice",
+    castAsSecret: "Cast as secret vote",
+    secretVoteLimitReached: "(Secret vote limit reached)",
+    submitVote: "Submit Vote",
+    submitting: "Submitting...",
+    cancel: "Cancel",
+    currentResults: "Current results (public votes only)",
+    voteCastSuccess: "Vote cast successfully",
+    voteRecorded: "Your vote has been recorded.",
+    votingFailed: "Voting failed",
+    unableToCastVote: "Unable to cast vote. Please try again.",
+    noOptionSelected: "No option selected",
+    selectOptionFirst: "Please select an option before voting.",
+    createNewProposal: "Create New Proposal",
+    proposalTitle: "Title",
+    enterTitle: "Enter proposal title",
+    description: "Description",
+    describeProposal: "Describe your proposal in detail",
+    votingOptions: "Voting Options",
+    addOption: "Add Option",
+    option: "Option",
+    endDate: "End Date (optional)",
+    submitProposal: "Submit Proposal",
+    proposalSubmitted: "Proposal Submitted",
+    proposalAwaitingApproval: "Your proposal has been submitted and is awaiting admin approval before becoming active.",
+    submissionFailed: "Submission Failed",
+    unableToSubmit: "Unable to submit proposal. Please try again.",
+    titleRequired: "Title required",
+    enterTitlePlease: "Please enter a proposal title.",
+    descriptionRequired: "Description required",
+    enterDescriptionPlease: "Please enter a proposal description.",
+    optionsRequired: "Options required",
+    provideTwoOptions: "Please provide at least 2 voting options.",
+  },
+
+  // Treasury
+  treasury: {
+    title: "Treasury Dashboard",
+    subtitle: "Transparent financial management and budget allocation",
+    fullReport: "Full Report",
+    totalBalance: "Total Balance",
+    monthlyContributions: "Monthly Contributions",
+    activeContributors: "Active Contributors",
+    target: "Target",
+    raised: "raised",
+    remaining: "remaining",
+    monthlyProgress: "Monthly Progress",
+    contributionTarget: "Contribution Target",
+    budgetAllocation: "Budget Allocation",
+    currentDistribution: "Current Distribution",
+    allocationDetails: "Allocation Details",
+    allocated: "allocated",
+    ofTotalBudget: "of total budget",
+    transactionHistory: "Transaction History",
+    showingLast: "Showing last",
+    transactions: "transactions",
+    noTransactionsYet: "No Transactions Yet",
+    transactionsWillAppear: "Financial transactions will appear here once they are recorded.",
+    transparencyCommitment: "Transparency Commitment",
+    transparencyText: "All treasury transactions are recorded and publicly auditable. Community members can vote on budget allocations and major financial decisions. This dashboard provides real-time visibility into how funds are managed and spent.",
+    viewAuditLog: "View Audit Log",
+    income: "Income",
+    expense: "Expense",
+    platformDevelopment: "Platform Development",
+    contentCreation: "Content Creation",
+    communication: "Communication",
+    employeeCompensation: "Employee Compensation",
+    reserveFund: "Reserve Fund",
+  },
+
+  // Subscription
+  subscription: {
+    title: "Join the Community",
+    subtitle: "Subscribe to unlock voting rights and participate in collective decision-making. Your contribution helps fund platform development and community growth.",
+    choosePlan: "Choose Your Plan",
+    perMonth: "mo",
+    selected: "Selected",
+    selectPlan: "Select Plan",
+    completeSubscription: "Complete Your Subscription",
+    activateSubscription: "Activate Subscription",
+    initializingPayment: "Initializing payment...",
+    failedToInitialize: "Failed to initialize payment. Please try again.",
+    retry: "Retry",
+    whatYouGet: "What You Get",
+    immediateVotingRights: "Immediate voting rights on all active proposals",
+    accessDiscussions: "Access to exclusive community discussions",
+    transparentView: "Transparent view of how your contributions are used",
+    shapeFuture: "Help shape the future of the platform",
+    subscriptionActive: "Subscription Active",
+    fullAccess: "You have full access to all community features including voting rights.",
+    plan: "Plan",
+    premium: "Premium",
+    status: "Status",
+    active: "Active",
+    inactive: "Inactive",
+    manageSubscription: "Manage Subscription",
+    basicSupporter: "Basic Supporter",
+    activeMember: "Active Member",
+    communityLeader: "Community Leader",
+    mostPopular: "Most Popular",
+    votingRights: "Voting rights on all proposals",
+    communityDiscussions: "Access to community discussions",
+    monthlyReports: "Monthly treasury reports",
+    basicSupport: "Basic support",
+    allBasicFeatures: "All Basic features",
+    priorityReviews: "Priority in proposal reviews",
+    earlyAccess: "Early access to new features",
+    communityBadges: "Community badges",
+    enhancedSupport: "Enhanced support",
+    allStandardFeatures: "All Standard features",
+    platformInfluence: "Influence on platform direction",
+    specialRecognition: "Special recognition",
+    directTeamAccess: "Direct access to team",
+    premiumSupport: "Premium support",
+    paymentFailed: "Payment Failed",
+    subscriptionActivated: "Subscription Activated!",
+    welcomeToCommunity: "Welcome to the community! You now have voting rights.",
+  },
+
+  // Profile
+  profile: {
+    title: "My Profile",
+    subtitle: "Manage your account and referral settings",
+    accountInfo: "Account Information",
+    yourStats: "Your Stats",
+    totalPoints: "Total Points",
+    currentLevel: "Current Level",
+    subscriptionStatus: "Subscription Status",
+    active: "Active",
+    inactive: "Inactive",
+    referralProgram: "Referral Program",
+    inviteFriends: "Invite friends to join the community and earn bonus points when they sign up!",
+    yourReferralCode: "Your Referral Code",
+    yourInviteLink: "Your Invite Link",
+    copyLink: "Copy Link",
+    copied: "Copied!",
+    inviteLinkCopied: "Invite link copied.",
+    howItWorks: "How it Works",
+    shareLink: "Share your unique invite link with friends",
+    earnBonus: "When they sign up, you both earn bonus points",
+    growCommunity: "Help grow the community and unlock rewards",
+    displayName: "Display Name",
+  },
+
+  // Sidebar
+  sidebar: {
+    matrixEscapee: "Matrix Escapee",
+    progressToLevel: "Progress to level {level}",
+    pointsNeeded: "{points} points needed",
+    subscription: "Subscription",
+    subscribeToUnlock: "Subscribe to unlock voting rights",
+    subscribe: "Subscribe",
+    managePlan: "Manage Plan",
+    admin: "Admin",
+    adminPanel: "Admin Panel",
+    employeeKpis: "Employee KPIs",
+  },
+
+  // Common UI
+  common: {
+    loading: "Loading...",
+    save: "Save",
+    cancel: "Cancel",
+    delete: "Delete",
+    edit: "Edit",
+    close: "Close",
+    confirm: "Confirm",
+    back: "Back",
+    next: "Next",
+    previous: "Previous",
+    submit: "Submit",
+    error: "Error",
+    success: "Success",
+    warning: "Warning",
+    info: "Info",
+  },
+
+  // Errors
+  errors: {
+    pageNotFound: "404 Page Not Found",
+    somethingWentWrong: "Something went wrong",
+    pleaseLoginToAccess: "Please log in to access {resource}.",
+    votingAccess: "voting",
+    treasuryAccess: "treasury information",
+    profileAccess: "profile",
+    subscriptionAccess: "subscription options",
+  },
+
+  // Time
+  time: {
+    hoursAgo: "{hours}h ago",
+    daysRemaining: "{days} days remaining",
+    thisMonth: "This month",
+  },
+};
+
+// Lithuanian translations
 export const lt = {
   // App name
   app: {
@@ -365,12 +722,50 @@ export const lt = {
   },
 };
 
-export type Translation = typeof lt;
+export type Translation = typeof en;
+export type Language = 'en' | 'lt';
+
+// Available translations
+export const translations: Record<Language, Translation> = {
+  en,
+  lt,
+};
+
+// Current language (will be managed by context)
+let currentLanguage: Language = 'lt';
+
+// Set current language
+export function setLanguage(lang: Language) {
+  currentLanguage = lang;
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('language', lang);
+  }
+}
+
+// Get current language
+export function getLanguage(): Language {
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem('language') as Language;
+    if (stored && (stored === 'en' || stored === 'lt')) {
+      return stored;
+    }
+  }
+  return currentLanguage;
+}
+
+// Initialize language from localStorage
+if (typeof localStorage !== 'undefined') {
+  const stored = localStorage.getItem('language') as Language;
+  if (stored && (stored === 'en' || stored === 'lt')) {
+    currentLanguage = stored;
+  }
+}
 
 // Helper function to get nested translation
 export function t(key: string, params?: Record<string, string | number>): string {
+  const lang = getLanguage();
   const keys = key.split('.');
-  let value: any = lt;
+  let value: any = translations[lang];
   
   for (const k of keys) {
     value = value?.[k];
