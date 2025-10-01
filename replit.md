@@ -1,0 +1,152 @@
+# Exit from the Matrix - Community Platform
+
+## Overview
+
+Exit from the Matrix is a community-driven platform for collective decision-making and budget allocation. The application gamifies civic engagement through a points-based progression system, allowing users to earn influence through participation. Members can watch educational content, complete challenges, vote on community proposals, and track transparent treasury allocation.
+
+The platform uses a subscription model where paid members gain voting rights, while free members can participate in learning and community activities. The system enforces democratic participation through quorum requirements and transparent voting processes.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Technology Stack:**
+- React 18 with TypeScript
+- Vite as the build tool and development server
+- Wouter for client-side routing
+- TanStack Query (React Query) for server state management
+- Shadcn UI component library built on Radix UI primitives
+- Tailwind CSS with custom design tokens for styling
+
+**Design Patterns:**
+- Component-based architecture with shared UI components in `client/src/components/ui/`
+- Custom hooks for cross-cutting concerns (authentication, toasts, mobile detection)
+- Context providers for global state (AuthContext)
+- Path aliases configured for cleaner imports (`@/`, `@shared/`)
+
+**Key Features:**
+- Dark theme with custom color system (matrix-inspired green primary color)
+- Responsive design with mobile-first approach
+- Toast notifications for user feedback
+- Protected routes requiring authentication
+- Role-based UI rendering (admin, moderator, user)
+
+### Backend Architecture
+
+**Technology Stack:**
+- Node.js with Express.js
+- TypeScript for type safety
+- Drizzle ORM for database operations
+- PostgreSQL/Neon database
+- JWT-based authentication with bcrypt password hashing
+
+**Design Patterns:**
+- RESTful API architecture
+- Middleware-based request processing
+- Centralized storage layer abstraction (`server/storage.ts`)
+- Separation of concerns (routes, auth, storage, vite setup)
+- Raw SQL queries via pg Pool for complex operations alongside Drizzle ORM
+
+**Authentication & Authorization:**
+- JWT tokens stored in localStorage on client
+- Bearer token authentication on API endpoints
+- Password hashing with bcrypt (10 salt rounds)
+- Role-based access control (user, moderator, admin, employee)
+- Session secret configurable via environment variable
+
+**Database Schema:**
+- Users table with email-based authentication
+- Profiles with points, levels, subscription status, referral codes
+- Points ledger for tracking all point transactions
+- Ballots system with configurable quorum and secret vote limits
+- Ballot votes with public/secret visibility options
+- Treasury transactions for financial transparency
+- Subscriptions managed via Stripe integration
+- Audit logs for system actions
+- Moderation reports for content flagging
+- Referrals system for growth tracking
+- Employee KPIs for performance monitoring
+
+### API Structure
+
+**Authentication Routes:**
+- POST `/api/auth/signup` - User registration with optional referral code
+- POST `/api/auth/login` - Email/password authentication returning JWT
+
+**Profile Routes:**
+- GET `/api/profile` - Fetch authenticated user's profile
+- PATCH `/api/profile` - Update profile information
+
+**Voting Routes:**
+- GET `/api/ballots` - List all ballots with optional status filter
+- POST `/api/ballots` - Create new ballot proposal (requires level)
+- POST `/api/ballots/:id/vote` - Submit vote on ballot
+- PATCH `/api/ballots/:id/approve` - Admin approval of pending proposals
+
+**Treasury Routes:**
+- GET `/api/treasury` - Fetch treasury balance and transactions
+- POST `/api/treasury/transactions` - Record new transaction (admin)
+
+**Moderation Routes:**
+- GET `/api/moderation/reports` - List pending moderation reports
+- POST `/api/moderation/report` - Submit content report
+- POST `/api/moderation/hide` - Hide reported content (moderator)
+- POST `/api/moderation/dismiss` - Dismiss report (moderator)
+
+**Subscription Routes:**
+- POST `/api/stripe/create-payment-intent` - Initialize Stripe payment
+- POST `/api/stripe/webhook` - Handle Stripe webhook events
+
+**Leaderboard Routes:**
+- GET `/api/leaderboard` - Fetch top users by points
+
+## External Dependencies
+
+### Payment Processing
+- **Stripe**: Payment processing for subscriptions
+  - Server-side SDK for payment intents and webhook handling
+  - Client-side SDK (`@stripe/stripe-js`, `@stripe/react-stripe-js`) for checkout UI
+  - Webhook signature verification for security
+  - Environment variables: `STRIPE_SECRET_KEY`, `VITE_STRIPE_PUBLIC_KEY`
+
+### Database
+- **PostgreSQL**: Primary data store (via Neon serverless or standard PostgreSQL)
+  - Drizzle ORM for type-safe queries
+  - pg Pool for direct SQL queries
+  - SSL support for cloud databases (Supabase, Neon)
+  - Connection via `DATABASE_URL` or individual PG environment variables
+  - Migrations managed via drizzle-kit in `migrations/` directory
+
+### Development Tools
+- **Replit-specific plugins**: Runtime error overlay, cartographer, dev banner
+- **Vite plugins**: React support, custom development middleware
+
+### UI Component Libraries
+- **Radix UI**: Headless accessible components (dialogs, dropdowns, tabs, etc.)
+- **Lucide React**: Icon library
+- **date-fns**: Date formatting and manipulation
+- **vaul**: Drawer component
+- **cmdk**: Command palette
+- **embla-carousel-react**: Carousel functionality
+- **react-day-picker**: Date picker component
+- **input-otp**: OTP input component
+
+### Form Handling
+- **react-hook-form**: Form state management
+- **@hookform/resolvers**: Form validation
+- **zod**: Schema validation integrated with Drizzle
+
+### Styling
+- **Tailwind CSS**: Utility-first CSS framework
+- **tailwindcss-animate**: Animation utilities
+- **class-variance-authority**: Component variant management
+- **clsx & tailwind-merge**: Conditional className utilities
+
+### Build & Type Safety
+- **TypeScript**: Static typing across frontend and backend
+- **ESBuild**: Backend bundling for production
+- **tsx**: TypeScript execution for development server
