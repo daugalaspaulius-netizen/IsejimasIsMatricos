@@ -10,6 +10,20 @@ The platform uses a subscription model where paid members gain voting rights, wh
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+### Lithuanian Localization (October 1, 2025)
+- Implemented comprehensive Lithuanian translation system using centralized `client/src/lib/translations.ts`
+- Created t() helper function for translation with parameter interpolation support
+- Translated core UI components:
+  - Navbar with Lithuanian navigation items
+  - Sidebar with localized menu, subscription status, and progress tracking
+  - Auth pages (login/signup) with proper diacritics support (Ą, Č, Ę, Š, Ų, Ž, etc.)
+  - Error pages (404)
+- UTF-8 encoding properly supports all Lithuanian characters
+- Organized translations into logical namespaces: app, nav, auth, passwordReset, dashboard, voting, treasury, subscription, profile, sidebar, common, errors, time
+- All user-facing text translated while preserving business logic unchanged
+
 ## System Architecture
 
 ### Frontend Architecture

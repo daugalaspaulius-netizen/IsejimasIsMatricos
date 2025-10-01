@@ -147,7 +147,7 @@ export function Sidebar() {
           {(profile as any).subscriptionActive ? (
             <>
               <p className="text-xs text-muted-foreground mb-3">
-                {t('subscription.premium')} - €{(profile as any).subscriptionAmount || "5"}/{t('subscription.perMonth').replace('/', '')}
+                {t('subscription.premium')} - €{(profile as any).subscriptionAmount || "5"}/{t('subscription.perMonth')}
               </p>
               <Button variant="secondary" size="sm" className="w-full" data-testid="button-manage-subscription">
                 {t('sidebar.managePlan')}

@@ -36,7 +36,7 @@ export default function Auth() {
       await login(loginForm.email, loginForm.password);
       toast({
         title: t('auth.welcomeBack'),
-        description: t('auth.accountCreated'),
+        description: t('auth.loginSuccess'),
       });
       setLocation("/");
     } catch (error) {
@@ -106,7 +106,7 @@ export default function Auth() {
         <Tabs defaultValue="login" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="login" data-testid="tab-login">{t('auth.login')}</TabsTrigger>
-            <TabsTrigger value="signup" data-testid="tab-signup">{t('auth.signUp')}</TabsTrigger>
+            <TabsTrigger value="signup" data-testid="tab-signup">{t('auth.signup')}</TabsTrigger>
           </TabsList>
 
           {/* Login Tab */}
@@ -158,7 +158,7 @@ export default function Auth() {
                       className="text-sm text-primary hover:underline"
                       data-testid="link-forgot-password"
                     >
-                      Pamiršai slaptažodį?
+                      {t('auth.forgotPassword')}
                     </a>
                   </div>
                 </form>

@@ -16,7 +16,6 @@ export const lt = {
     learn: "Mokytis",
     settings: "Nustatymai",
     signIn: "Prisijungti",
-    signOut: "Atsijungti",
     logout: "Atsijungti",
   },
 
@@ -24,7 +23,6 @@ export const lt = {
   auth: {
     login: "Prisijungti",
     signup: "Registruotis",
-    signUp: "Registruotis",
     email: "El. paštas",
     username: "Vartotojo vardas",
     password: "Slaptažodis",
@@ -37,6 +35,7 @@ export const lt = {
     loggingIn: "Prisijungiama...",
     creatingAccount: "Kuriama paskyra...",
     welcomeTitle: "Sveiki atvykę į Išėjimą iš Matricos!",
+    loginSuccess: "Sėkmingai prisijungėte!",
     accountCreated: "Jūsų paskyra sėkmingai sukurta.",
     loginFailed: "Prisijungimas nepavyko",
     signupFailed: "Registracija nepavyko",
@@ -237,7 +236,7 @@ export const lt = {
     title: "Prisijunk prie bendruomenės",
     subtitle: "Prenumeruok, kad atrakintum balsavimo teises ir dalyvautum kolektyviniame sprendimų priėmime. Tavo įnašas padeda finansuoti platformos plėtrą ir bendruomenės augimą.",
     choosePlan: "Pasirink savo planą",
-    perMonth: "/mėn",
+    perMonth: "mėn",
     selected: "Pasirinkta",
     selectPlan: "Pasirinkti planą",
     completeSubscription: "Užbaik savo prenumeratą",
@@ -257,6 +256,8 @@ export const lt = {
     plan: "Planas",
     premium: "Premium",
     status: "Statusas",
+    active: "Aktyvi",
+    inactive: "Neaktyvi",
     manageSubscription: "Valdyti prenumeratą",
     
     // Plans
