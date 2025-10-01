@@ -516,31 +516,51 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertEmployeeKpi(kpi: Partial<InsertEmployeeKpi>): Promise<EmployeeKpi> {
-    const result = await pool.query(
-      `INSERT INTO employee_kpis (
-        employee_user_id, period_start, period_end, 
-        invites_count, content_posts, moderation_actions, nps, bonus_eur
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      ON CONFLICT (employee_user_id, period_start, period_end) 
-      DO UPDATE SET
-        invites_count = EXCLUDED.invites_count,
-        content_posts = EXCLUDED.content_posts,
-        moderation_actions = EXCLUDED.moderation_actions,
-        nps = EXCLUDED.nps,
-        bonus_eur = EXCLUDED.bonus_eur
-      RETURNING *`,
-      [
-        kpi.employeeUserId,
-        kpi.periodStart,
-        kpi.periodEnd,
-        kpi.invitesCount,
-        kpi.contentPosts,
-        kpi.moderationActions,
-        kpi.nps,
-        kpi.bonusEur
-      ]
+    // Check if record exists
+    const existing = await pool.query(
+      `SELECT id FROM employee_kpis 
+       WHERE employee_user_id = $1 AND period_start = $2 AND period_end = $3`,
+      [kpi.employeeUserId, kpi.periodStart, kpi.periodEnd]
     );
-    return result.rows[0];
+
+    if (existing.rows.length > 0) {
+      // Update existing record
+      const result = await pool.query(
+        `UPDATE employee_kpis 
+         SET invites_count = $4, content_posts = $5, moderation_actions = $6, nps = $7, bonus_eur = $8
+         WHERE id = $1
+         RETURNING *`,
+        [
+          existing.rows[0].id,
+          kpi.invitesCount,
+          kpi.contentPosts,
+          kpi.moderationActions,
+          kpi.nps,
+          kpi.bonusEur
+        ]
+      );
+      return result.rows[0];
+    } else {
+      // Insert new record
+      const result = await pool.query(
+        `INSERT INTO employee_kpis (
+          employee_user_id, period_start, period_end, 
+          invites_count, content_posts, moderation_actions, nps, bonus_eur
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *`,
+        [
+          kpi.employeeUserId,
+          kpi.periodStart,
+          kpi.periodEnd,
+          kpi.invitesCount,
+          kpi.contentPosts,
+          kpi.moderationActions,
+          kpi.nps,
+          kpi.bonusEur
+        ]
+      );
+      return result.rows[0];
+    }
   }
 }
 
