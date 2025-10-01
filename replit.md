@@ -12,17 +12,25 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
-### Lithuanian Localization (October 1, 2025)
-- Implemented comprehensive Lithuanian translation system using centralized `client/src/lib/translations.ts`
-- Created t() helper function for translation with parameter interpolation support
+### Bilingual Language Switching (October 1, 2025)
+- Implemented comprehensive bilingual EN/LT translation system using centralized `client/src/lib/translations.ts`
+- Created React Context-based language management system:
+  - `LanguageContext` provider in `client/src/lib/languageContext.tsx` for app-wide language state
+  - `useLanguage()` hook for components to access current language and translation function
+  - `t()` function with nested key resolution and parameter interpolation support
+  - localStorage persistence for language preference across sessions
+- Added language toggle button in navbar (both guest and authenticated views):
+  - EN/LT switcher with Languages icon
+  - Unique data-testids for testing (button-language-toggle-guest, button-language-toggle-auth)
+  - Real-time language switching across all components
 - Translated core UI components:
-  - Navbar with Lithuanian navigation items
+  - Navbar with bilingual navigation items
   - Sidebar with localized menu, subscription status, and progress tracking
   - Auth pages (login/signup) with proper diacritics support (Ą, Č, Ę, Š, Ų, Ž, etc.)
   - Error pages (404)
 - UTF-8 encoding properly supports all Lithuanian characters
 - Organized translations into logical namespaces: app, nav, auth, passwordReset, dashboard, voting, treasury, subscription, profile, sidebar, common, errors, time
-- All user-facing text translated while preserving business logic unchanged
+- All user-facing text available in both English and Lithuanian while preserving business logic unchanged
 
 ## System Architecture
 
@@ -38,11 +46,12 @@ Preferred communication style: Simple, everyday language.
 
 **Design Patterns:**
 - Component-based architecture with shared UI components in `client/src/components/ui/`
-- Custom hooks for cross-cutting concerns (authentication, toasts, mobile detection)
-- Context providers for global state (AuthContext)
+- Custom hooks for cross-cutting concerns (authentication, toasts, mobile detection, language switching)
+- Context providers for global state (AuthContext, LanguageContext)
 - Path aliases configured for cleaner imports (`@/`, `@shared/`)
 
 **Key Features:**
+- Bilingual interface (EN/LT) with real-time language switching
 - Dark theme with custom color system (matrix-inspired green primary color)
 - Responsive design with mobile-first approach
 - Toast notifications for user feedback
