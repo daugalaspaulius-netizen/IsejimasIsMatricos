@@ -137,7 +137,7 @@ export default function Home() {
 
             {/* Level Card */}
             <Card className="glass-card bg-card/50 backdrop-blur-sm border border-border/50">
-              <CardContent className="p-6">
+              <CardContent className="p-6 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">Current Level</p>
@@ -152,6 +152,11 @@ export default function Home() {
                     <Trophy className="text-accent h-6 w-6" />
                   </div>
                 </div>
+                <Link href="/account">
+                  <Button variant="outline" size="sm" className="w-full" data-testid="button-view-profile">
+                    View Profile
+                  </Button>
+                </Link>
               </CardContent>
             </Card>
 
@@ -253,7 +258,14 @@ export default function Home() {
 
           {/* Learning Journey */}
           <section className="space-y-6" data-testid="section-learning-journey">
-            <h2 className="text-2xl font-bold">Your Learning Journey</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-bold">Your Learning Journey</h2>
+              <Link href="/module/intro">
+                <Button variant="outline" size="sm" data-testid="button-go-to-learning">
+                  Go to Learning →
+                </Button>
+              </Link>
+            </div>
             
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Featured Module */}

@@ -11,7 +11,8 @@ import {
   Settings,
   Crown,
   Shield,
-  BarChart3
+  BarChart3,
+  UserCircle
 } from "lucide-react";
 import { useLanguage } from "@/lib/languageContext";
 
@@ -28,6 +29,7 @@ export function Sidebar() {
     { name: t('nav.vote'), href: "/vote", icon: Vote, badge: 3 },
     { name: t('nav.treasury'), href: "/treasury", icon: PieChart },
     { name: t('nav.community'), href: "/community", icon: Users },
+    { name: t('nav.account'), href: "/account", icon: UserCircle },
     { name: t('nav.settings'), href: "/settings", icon: Settings },
   ];
 

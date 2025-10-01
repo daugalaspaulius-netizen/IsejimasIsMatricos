@@ -1,0 +1,63 @@
+Please complete these concrete fixes so I can access my profile and test end-to-end:
+
+Account route & menu
+
+Add a visible “Account”/„Profilis“ link in the header/sidebar (top-right avatar dropdown is also fine) → route /account.
+
+Ensure the router includes:
+
+Route path="/account" element={<Account/>}
+
+Route path="/community" element={<Community/>}
+
+Route path="/settings" element={<Settings/>}
+
+A catch-all 404: Route path="*" element={<NotFound/>}.
+
+VideoPlayer fix
+
+Update the learning VideoPlayer to properly handle video.play() promise (don’t immediately call pause(), catch the promise rejection).
+
+For testing convenience, set server.hmr.overlay=false in Vite config (do not keep this in production).
+
+Supabase Storage (avatars + training-videos)
+
+Create buckets: avatars, training-videos.
+
+Implement secure upload using signed upload URLs:
+
+Server: createSignedUploadUrl(bucket, path); Client: uploadToSignedUrl(token, file).
+
+For reading private files, use createSignedUrl(s) and cache them in state.
+
+Add minimal RLS policies:
+
+avatars: authenticated users can upload/update only their own avatar path (match by auth.uid()).
+
+training-videos: only role=admin can upload/update/delete.
+
+Make the /account page actually save avatar_url to profiles and show the level badge over the avatar.
+
+Home dashboard buttons
+
+On Home, under “Your Learning Journey”, add a clear button “Go to Learning” that routes to the learning page.
+
+On the card that shows points/level, add a “View Profile” button → /account.
+
+Level-up testing helper
+
+Add a tiny SQL helper (or admin endpoint) to set my user to level=6 and subscription_status='active' so I can test voting right now. I’ll provide my user_id in .env.local or via a one-off SQL.
+
+Acceptance checklist (please confirm each item)
+
+I can open /account, upload an avatar, and see points, level, votes cast, referral link.
+
+/community and /settings routes render (no white screen).
+
+Learning video plays without the play/pause error; points are awarded on completion.
+
+Private files are served via signed URLs; uploads use signed upload URLs.
+
+My user is set to level 6 and active subscription for the demo; I can see the voting UI.
+
+Notes & refs (Supabase docs): Signed upload URL (createSignedUploadUrl / uploadToSignedUrl), signed URL for reads, and Storage/RLS. Please follow best practices from those pages.
