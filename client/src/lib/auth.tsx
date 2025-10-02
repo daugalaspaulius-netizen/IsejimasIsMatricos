@@ -11,10 +11,17 @@ interface Profile {
   id: string;
   userId: string;
   displayName?: string;
-  totalPoints: number;
-  currentLevel: number;
-  isEmployee: boolean;
-  subscriptionStatus: string;
+  avatarUrl?: string;
+  points?: number;
+  level?: number;
+  subscriptionActive?: boolean;
+  subscriptionPlan?: number;
+  role?: string;
+  referralCode?: string;
+  totalPoints?: number;
+  currentLevel?: number;
+  isEmployee?: boolean;
+  subscriptionStatus?: string;
   subscriptionAmount?: string;
 }
 
