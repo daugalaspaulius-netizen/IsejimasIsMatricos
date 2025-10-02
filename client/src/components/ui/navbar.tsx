@@ -30,6 +30,12 @@ export function Navbar() {
     navigation.push({ name: t('nav.moderation'), href: "/moderation" });
   }
 
+  const mobileNavigation = [
+    ...navigation,
+    { name: t('nav.account'), href: "/account" },
+    { name: t('nav.settings'), href: "/settings" },
+  ];
+
   if (!user) {
     return (
       <nav className="fixed top-0 left-0 right-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
@@ -146,7 +152,7 @@ export function Navbar() {
         {isMobileMenuOpen && (
           <div className="md:hidden border-t border-border">
             <div className="px-2 pt-2 pb-3 space-y-1">
-              {navigation.map((item) => (
+              {mobileNavigation.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
