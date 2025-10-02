@@ -49,7 +49,7 @@ export const ballots = pgTable("ballots", {
   quorumPct: integer("quorum_pct").notNull(),
   secretCapPct: integer("secret_cap_pct").notNull(),
   createdBy: uuid("created_by").references(() => users.id).notNull(),
-  discussionThreadId: uuid("discussion_thread_id").references(() => forumThreads.id),
+  discussionThreadId: uuid("discussion_thread_id"),
 });
 
 export const ballotVotes = pgTable("ballot_votes", {
@@ -174,7 +174,7 @@ export const forumThreads = pgTable("forum_threads", {
   body: text("body").notNull(),
   authorId: uuid("author_id").references(() => users.id).notNull(),
   category: text("category").notNull(), // 'general', 'vote_discussion'
-  ballotId: uuid("ballot_id").references(() => ballots.id),
+  ballotId: uuid("ballot_id"),
   isPinned: boolean("is_pinned").default(false).notNull(),
   isLocked: boolean("is_locked").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),

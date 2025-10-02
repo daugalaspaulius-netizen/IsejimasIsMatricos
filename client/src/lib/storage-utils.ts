@@ -183,7 +183,7 @@ export const avatarStorage = {
    */
   async upload(userId: string, file: File): Promise<UploadResult> {
     const extension = file.name.split('.').pop();
-    const path = `avatars/${userId}.${extension}`;
+    const path = `${userId}.${extension}`;
     return uploadFile('avatars', path, file, { upsert: true });
   },
 
@@ -191,7 +191,7 @@ export const avatarStorage = {
    * Get signed URL for user avatar
    */
   async getSignedUrl(userId: string, extension: string = 'jpg'): Promise<{ url: string | null; error: Error | null }> {
-    const path = `avatars/${userId}.${extension}`;
+    const path = `${userId}.${extension}`;
     return getSignedUrl('avatars', path, 86400); // 24 hours
   },
 
@@ -199,7 +199,7 @@ export const avatarStorage = {
    * Delete user avatar
    */
   async delete(userId: string, extension: string = 'jpg'): Promise<{ success: boolean; error: Error | null }> {
-    const path = `avatars/${userId}.${extension}`;
+    const path = `${userId}.${extension}`;
     return deleteFile('avatars', path);
   },
 };

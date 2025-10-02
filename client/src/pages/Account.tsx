@@ -78,7 +78,7 @@ export default function Account() {
     );
   }
 
-  const referralCode = profile.referralCode || user.id;
+  const referralCode = (profile as any).referralCode || user.id;
   const inviteLink = `${window.location.origin}/?ref=${referralCode}`;
 
   const copyInviteLink = () => {
@@ -193,7 +193,7 @@ export default function Account() {
                 <div className="relative">
                   <Avatar className="h-32 w-32 border-4 border-primary">
                     <AvatarImage 
-                      src={avatarPreview || profile.avatarUrl || undefined} 
+                      src={avatarPreview || (profile as any).avatarUrl || undefined} 
                       alt={profile.displayName || user.email}
                     />
                     <AvatarFallback className="text-2xl">
@@ -203,12 +203,12 @@ export default function Account() {
                   
                   {/* Level Badge Overlay */}
                   <div 
-                    className={`absolute -top-2 -right-2 ${getLevelBadgeColor(profile.level || 1)} text-white rounded-full h-12 w-12 flex items-center justify-center font-bold shadow-lg border-2 border-background`}
+                    className={`absolute -top-2 -right-2 ${getLevelBadgeColor((profile as any).level || 1)} text-white rounded-full h-12 w-12 flex items-center justify-center font-bold shadow-lg border-2 border-background`}
                     data-testid="badge-level"
                   >
                     <div className="text-center">
                       <div className="text-xs">LVL</div>
-                      <div className="text-lg leading-none">{profile.level || 1}</div>
+                      <div className="text-lg leading-none">{(profile as any).level || 1}</div>
                     </div>
                   </div>
                 </div>
@@ -245,7 +245,7 @@ export default function Account() {
                       {t('account.points')}
                     </span>
                     <span className="font-bold text-primary" data-testid="text-total-points">
-                      {profile.points || 0}
+                      {(profile as any).points || 0}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
