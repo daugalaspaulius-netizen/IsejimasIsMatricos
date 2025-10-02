@@ -131,6 +131,9 @@ export default function Account() {
       });
 
       await refreshProfile();
+      
+      // Clear preview after successful upload so it uses the persisted URL
+      setAvatarPreview(null);
 
       toast({
         title: t('account.avatarUploaded'),
