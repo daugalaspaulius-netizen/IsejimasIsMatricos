@@ -28,13 +28,17 @@ if (databaseUrl?.includes('sslmode=require') || databaseUrl?.includes('supabase.
 
 const pool = new Pool(poolConfig);
 
+// Initialize Stripe if secret key present. In development we prefer to warn
+// and continue so missing secrets don't crash the dev server.
+let stripe: Stripe | null = null;
 if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+  // eslint-disable-next-line no-console
+  console.warn('Missing required Stripe secret: STRIPE_SECRET_KEY - Stripe routes will be disabled.');
+} else {
+  stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: "2025-08-27.basil",
+  });
 }
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2025-08-27.basil",
-});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
@@ -552,6 +556,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Stripe subscription routes
   app.post('/api/create-subscription', requireAuth, async (req: AuthRequest, res) => {
     try {
+      if (!stripe) {
+        return res.status(503).json({ error: 'Stripe is not configured on this server instance' });
+      }
       let user = await storage.getUser(req.user!.id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });

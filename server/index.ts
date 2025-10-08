@@ -1,8 +1,34 @@
+import { loadDotenv } from '../load-env';
+
+// load .env as early as possible
+loadDotenv();
+// eslint-disable-next-line no-console
+console.log('DEBUG: process.env.DATABASE_URL after loadDotenv =', process.env.DATABASE_URL);
 import express, { type Request, Response, NextFunction } from "express";
-import { registerRoutes } from "./routes";
-import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
+
+// Minimal agent HTTP endpoint — registered early so it's available before dynamic imports
+app.post('/agent/execute', async (req: Request, res: Response) => {
+  try {
+    const { instruction } = req.body;
+    if (!instruction || typeof instruction !== 'string') {
+      return res.status(400).json({ error: 'instruction string required' });
+    }
+    // require a simple header-based secret to avoid accidental abuse in public
+    const apiKey = req.headers['x-agent-key'];
+    if (process.env.AGENT_API_KEY && apiKey !== process.env.AGENT_API_KEY) {
+      return res.status(403).json({ error: 'invalid agent api key' });
+    }
+    const agentMod = await import('./agent');
+    const out = await agentMod.execute(instruction);
+    res.json(out);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('Agent endpoint error:', err);
+    res.status(500).json({ error: String(err) });
+  }
+});
 
 declare module 'http' {
   interface IncomingMessage {
@@ -39,7 +65,10 @@ app.use((req, res, next) => {
         logLine = logLine.slice(0, 79) + "…";
       }
 
-      log(logLine);
+      // Use console.log here to avoid referencing vite's log helper before it is imported
+      // This keeps request logging safe before vite is initialized.
+      // eslint-disable-next-line no-console
+      console.log(logLine);
     }
   });
 
@@ -47,6 +76,12 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Dynamically import modules that read process.env at module-evaluation time
+  const [{ registerRoutes }, { setupVite, serveStatic, log }] = await Promise.all([
+    import("./routes"),
+    import("./vite")
+  ]);
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -71,11 +106,28 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+  const listenOpts: any = { port, host: "0.0.0.0" };
+  // reusePort is not supported on some platforms (notably Windows) and will cause ENOTSUP.
+  if (process.platform !== 'win32') {
+    listenOpts.reusePort = true;
+  }
+
+  server.listen(listenOpts, () => {
     log(`serving on port ${port}`);
   });
+  // Demo: run the lightweight agent once on startup to show integration
+  try {
+    const agentMod = await import('./agent');
+    const plan = await agentMod.runAgent('Copy this text: Hello Agent! and run a script');
+    // eslint-disable-next-line no-console
+    console.log('Agent plan at startup:', JSON.stringify(plan));
+    for (const a of plan.actions) {
+      const res = await agentMod.performAction(a);
+      // eslint-disable-next-line no-console
+      console.log('Agent action result:', a.type, res);
+    }
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn('Agent integration demo failed:', err);
+  }
 })();

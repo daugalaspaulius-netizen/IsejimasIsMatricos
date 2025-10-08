@@ -1,3 +1,7 @@
+import { loadDotenv } from '../load-env';
+// Load env as early as possible in case this module is imported before server startup
+loadDotenv();
+
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { eq, desc, and, or, count, sum, sql, gte, lte } from "drizzle-orm";
@@ -23,6 +27,11 @@ const databaseUrl = process.env.DATABASE_URL?.includes('[YOUR-PASSWORD]')
   : process.env.DATABASE_URL;
 
 if (!databaseUrl) {
+  // Debug logging for env vars
+  // eslint-disable-next-line no-console
+  console.error('DEBUG: databaseUrl is empty. process.env.DATABASE_URL=', process.env.DATABASE_URL);
+  // eslint-disable-next-line no-console
+  console.error('DEBUG: PGHOST=', process.env.PGHOST, 'PGUSER=', process.env.PGUSER, 'PGPASSWORD=', process.env.PGPASSWORD, 'PGDATABASE=', process.env.PGDATABASE, 'PGPORT=', process.env.PGPORT);
   throw new Error("DATABASE_URL or PG* environment variables are required");
 }
 
