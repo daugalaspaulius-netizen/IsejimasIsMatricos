@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      instruction:
+        description: "Instruction for agent (e.g. copy Hello, world!)"
+        required: true
+        type: string
 
 jobs:
   ubuntu-checks:
@@ -28,3 +33,19 @@ jobs:
         with:
           node-version: "20"
       - run: node -v
+
+  agent-exec:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: [self-hosted, Windows, X64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install deps (optional)
+        run: npm ci
+        continue-on-error: true
+      - name: Run agent with instruction
+        shell: powershell
+        run: >
+          npx tsx run-agent.ts "${{ github.event.inputs.instruction }}"
