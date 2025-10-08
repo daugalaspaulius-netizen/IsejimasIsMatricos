@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       instruction:
-        description: "Instruction for agent (e.g. copy Hello, world!)"
+        description: "High-level instruction for the local agent"
         required: true
         type: string
 
@@ -32,7 +32,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: node -v
+      - name: Node versions
+        shell: powershell
+        run: |
+          node -v
+          npm -v
+          where node
+          where npm
+          where npx
 
   agent-exec:
     if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -50,27 +57,33 @@ jobs:
           where node
           where npm
           where npx
+          echo "PWD:"
+          pwd
       - name: Ensure deps (best-effort)
         shell: powershell
         run: |
           if (Test-Path package.json) { npm ci } else { echo "No package.json" }
         continue-on-error: true
+      - name: List workspace
+        shell: powershell
+        run: |
+          dir -Force
       - name: TSX smoke test
         shell: powershell
         run: |
           npx -y tsx -v
           npx -y tsx -e "console.log('tsx ok')"
-      - name: List workspace
-        shell: powershell
-        run: |
-          pwd
-          dir -Force
-      - name: Run agent with instruction (debug)
+      - name: Run agent from server/run-agent.ts (debug)
         shell: powershell
         run: |
           echo "INSTRUCTION=${{ github.event.inputs.instruction }}"
+          if (-not (Test-Path "server/run-agent.ts")) {
+            echo "ERROR: server/run-agent.ts not found. Listing server dir:" 
+            if (Test-Path server) { dir server -Force } else { echo "No server directory" }
+            exit 1
+          }
           try {
-            npx -y tsx run-agent.ts "${{ github.event.inputs.instruction }}"
+            npx -y tsx server/run-agent.ts "${{ github.event.inputs.instruction }}"
             echo "AGENT_EXIT=0"
           } catch {
             echo "AGENT_ERROR=$($_.Exception.Message)"
