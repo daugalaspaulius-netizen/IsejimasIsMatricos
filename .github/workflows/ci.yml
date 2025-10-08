@@ -57,8 +57,7 @@ jobs:
           where node
           where npm
           where npx
-          echo "PWD:"
-          pwd
+          echo "PWD:"; pwd
       - name: Ensure deps (best-effort)
         shell: powershell
         run: |
@@ -66,27 +65,22 @@ jobs:
         continue-on-error: true
       - name: List workspace
         shell: powershell
-        run: |
-          dir -Force
+        run: dir -Force
       - name: TSX smoke test
         shell: powershell
         run: |
           npx -y tsx -v
           npx -y tsx -e "console.log('tsx ok')"
-      - name: Run agent from server/run-agent.ts (debug)
+      - name: Run agent or diagnostics (debug)
         shell: powershell
         run: |
-          echo "INSTRUCTION=${{ github.event.inputs.instruction }}"
-          if (-not (Test-Path "server/run-agent.ts")) {
-            echo "ERROR: server/run-agent.ts not found. Listing server dir:" 
-            if (Test-Path server) { dir server -Force } else { echo "No server directory" }
-            exit 1
+          $instr = "${{ github.event.inputs.instruction }}"
+          echo "INSTRUCTION=$instr"
+          if ($instr -like "self-diagnostics*") {
+            echo "MODE: diagnostics"
+            npx -y tsx server/diag.ts
+          } else {
+            echo "MODE: agent"
+            npx -y tsx server/run-agent.ts "$instr"
           }
-          try {
-            npx -y tsx server/run-agent.ts "${{ github.event.inputs.instruction }}"
-            echo "AGENT_EXIT=0"
-          } catch {
-            echo "AGENT_ERROR=$($_.Exception.Message)"
-            echo "AGENT_STACK=$($_.ScriptStackTrace)"
-            exit 1
-          }
+          echo "AGENT_EXIT=0"
