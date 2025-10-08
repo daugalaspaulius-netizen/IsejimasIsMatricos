@@ -42,10 +42,38 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Install deps (optional)
-        run: npm ci
-        continue-on-error: true
-      - name: Run agent with instruction
+      - name: Print env & versions
         shell: powershell
-        run: >
-          npx tsx run-agent.ts "${{ github.event.inputs.instruction }}"
+        run: |
+          node -v
+          npm -v
+          where node
+          where npm
+          where npx
+      - name: Ensure deps (best-effort)
+        shell: powershell
+        run: |
+          if (Test-Path package.json) { npm ci } else { echo "No package.json" }
+        continue-on-error: true
+      - name: TSX smoke test
+        shell: powershell
+        run: |
+          npx -y tsx -v
+          npx -y tsx -e "console.log('tsx ok')"
+      - name: List workspace
+        shell: powershell
+        run: |
+          pwd
+          dir -Force
+      - name: Run agent with instruction (debug)
+        shell: powershell
+        run: |
+          echo "INSTRUCTION=${{ github.event.inputs.instruction }}"
+          try {
+            npx -y tsx run-agent.ts "${{ github.event.inputs.instruction }}"
+            echo "AGENT_EXIT=0"
+          } catch {
+            echo "AGENT_ERROR=$($_.Exception.Message)"
+            echo "AGENT_STACK=$($_.ScriptStackTrace)"
+            exit 1
+          }
