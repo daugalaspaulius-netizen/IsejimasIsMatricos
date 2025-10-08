@@ -84,3 +84,5 @@ jobs:
             npx -y tsx server/run-agent.ts "$instr"
           }
           echo "AGENT_EXIT=0"
+
+
