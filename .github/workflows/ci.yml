@@ -83,6 +83,7 @@ jobs:
             echo "MODE: agent"
             npx -y tsx server/run-agent.ts "$instr"
           }
-          echo "AGENT_EXIT=0"
+          echo "AGENT_EXIT=0"`r`n      - name: Upload agent diagnostics`r`n        if: always()`r`n        uses: actions/upload-artifact@v4`r`n        with:`r`n          name: agent-diag`r`n          path: .agent-tmp
+
 
 
